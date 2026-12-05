@@ -1,0 +1,13 @@
+# Sanal ortam
+.venv/
+
+# Python önbellek dosyaları
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Yerel veritabanı
+*.db
+
+# Gizli ayarlar (asla depoya girmez)
+.env
