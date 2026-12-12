@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{# Giriş, kayıt ve tanıtım sayfalarının ortak üst alanı (giris.html tasarımı). #}
+
+{% block topbar %}{% endblock %}
+
+{% block hero %}
+<div class="auth-hero">
+  {% if league %}
+  <div class="invite-banner">
+    <span class="avatar {{ league.owner.username | avatar_class }}" aria-hidden="true">{{ league.owner.username | initials }}</span>
+    <p><b>{{ league.owner.username }}</b> seni <b>{{ league.name }}</b> ligine davet etti</p>
+  </div>
+  {% endif %}
+  <div class="brand">
+    <span class="brand-mark">tahminlig<span class="dot">.</span></span>
+    <p>Maçları arkadaşlarınla tahmin et.<br>Para yok, sadece övünme hakkı var.</p>
+  </div>
+  <div class="demo" aria-hidden="true">
+    <div class="demo-team"><span class="crest crest-gs">GS</span><span>Galatasaray</span></div>
+    <span class="demo-score">2 – 1</span>
+    <div class="demo-team"><span class="crest crest-fb">FB</span><span>Fenerbahçe</span></div>
+  </div>
+  <div class="demo-badge" aria-hidden="true"><span class="badge badge-accent">+3 · tam skor</span></div>
+</div>
+{% endblock %}

@@ -5,10 +5,12 @@ from app.main import app
 client = TestClient(app)
 
 
-def test_home_page():
+def test_home_page_for_visitors():
     response = client.get("/")
     assert response.status_code == 200
-    assert "tahminlig — yakında" in response.text
+    assert "tahminlig" in response.text
+    assert 'href="/login"' in response.text
+    assert 'href="/register"' in response.text
 
 
 def test_health():

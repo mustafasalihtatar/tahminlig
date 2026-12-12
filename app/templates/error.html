@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}tahminlig — Hata {{ status_code }}{% endblock %}
+
+{% block hero %}
+<div class="hero-title">
+  <p class="eyebrow">Hata</p>
+  <h1 class="page-title">Hmm.</h1>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="stack">
+  <p class="card form">{{ message }}</p>
+  <a class="back" href="/">← Ana sayfa</a>
+</div>
+{% endblock %}

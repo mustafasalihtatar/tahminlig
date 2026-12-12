@@ -1,0 +1,24 @@
+{% extends "auth.html" %}
+{% from "_components.html" import error_box %}
+{% block title %}tahminlig — Giriş{% endblock %}
+
+{% block content %}
+<form method="post" action="/login" class="auth-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="next" value="{{ next }}">
+  <h1 class="form-title">Giriş yap</h1>
+  {{ error_box(error) }}
+  <div class="field">
+    <label for="u">Kullanıcı adı</label>
+    <input id="u" name="username" type="text" value="{{ username }}" autocomplete="username"
+           autocapitalize="none" placeholder="ör. mustafa" required>
+  </div>
+  <div class="field">
+    <label for="p">Şifre</label>
+    <input id="p" name="password" type="password" autocomplete="current-password" placeholder="••••••••" required>
+  </div>
+  <button type="submit" class="btn btn-primary">{% if league %}Giriş yap ve lige katıl{% else %}Giriş yap{% endif %}</button>
+  <p class="switch">Hesabın yok mu? <a href="/register{% if next %}?next={{ next | urlencode }}{% endif %}">Kayıt ol</a></p>
+</form>
+<p class="footnote">E-posta istemiyoruz. Kullanıcı adı ve şifre yeterli.</p>
+{% endblock %}

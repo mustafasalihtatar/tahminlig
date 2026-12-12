@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "_components.html" import avatar %}
+{% block title %}tahminlig — {{ league.name }}{% endblock %}
+
+{% block hero %}
+<div class="hero-title">
+  <p class="eyebrow">{{ league.memberships | length }} üye</p>
+  <h1 class="page-title">{{ league.name }}</h1>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="stack">
+  <h2 class="section-title">Davet et</h2>
+  <div class="card form">
+    <span class="stat-label">Davet kodu</span>
+    <span class="invite-code">{{ league.invite_code }}</span>
+    <label for="invite-link">Davet linki</label>
+    <div class="row">
+      <input id="invite-link" type="text" value="{{ invite_link }}" readonly>
+      <button type="button" class="btn btn-primary btn-inline" id="copy-btn">Kopyala</button>
+    </div>
+    <span class="hint" id="copy-status" role="status">Linki arkadaşına gönder, tek dokunuşla katılsın.</span>
+  </div>
+
+  <h2 class="section-title">Üyeler</h2>
+  <ul class="card member-list">
+    {% for m in league.memberships %}
+    <li class="member">
+      {{ avatar(m.user.username) }}
+      <span class="member-name">{{ m.user.username }}</span>
+      {% if m.user_id == league.owner_id %}<span class="tag">Kurucu</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  <a class="back" href="/">← Liglerim</a>
+</div>
+{% endblock %}
+
+{% block footer %}
+<script>
+  const btn = document.getElementById("copy-btn");
+  const link = document.getElementById("invite-link");
+  const status = document.getElementById("copy-status");
+  btn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(link.value);
+      status.textContent = "Link kopyalandı.";
+    } catch (e) {
+      link.select();
+      status.textContent = "Link seçildi; kopyalamak için Ctrl+C.";
+    }
+  });
+</script>
+{% endblock %}

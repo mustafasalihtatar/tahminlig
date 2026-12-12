@@ -1,0 +1,27 @@
+{% extends "auth.html" %}
+{% from "_components.html" import error_box %}
+{% block title %}tahminlig — Kayıt ol{% endblock %}
+
+{% block content %}
+<form method="post" action="/register" class="auth-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="next" value="{{ next }}">
+  <h1 class="form-title">Kayıt ol</h1>
+  {{ error_box(error) }}
+  <div class="field">
+    <label for="u">Kullanıcı adı</label>
+    <input id="u" name="username" type="text" value="{{ username }}" autocomplete="username"
+           autocapitalize="none" placeholder="ör. mustafa" minlength="3" maxlength="20" required>
+    <span class="hint">3-20 karakter: harf, rakam, alt çizgi.</span>
+  </div>
+  <div class="field">
+    <label for="p">Şifre</label>
+    <input id="p" name="password" type="password" autocomplete="new-password" placeholder="••••••••"
+           minlength="8" maxlength="128" required>
+    <span class="hint">En az 8 karakter.</span>
+  </div>
+  <button type="submit" class="btn btn-primary">Kayıt ol</button>
+  <p class="switch">Zaten hesabın var mı? <a href="/login{% if next %}?next={{ next | urlencode }}{% endif %}">Giriş yap</a></p>
+</form>
+<p class="footnote">E-posta istemiyoruz. Kullanıcı adı ve şifre yeterli.</p>
+{% endblock %}
