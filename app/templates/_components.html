@@ -33,9 +33,10 @@
 </form>
 {% endmacro %}
 
-{# Takım arması: logo yok, kısaltmalı renkli daire. #}
-{% macro crest(team) %}
-<span class="crest {{ team | avatar_class }}" aria-hidden="true">{{ team | crest_text }}</span>
+{# Takım arması: logo varsa resim, yoksa kısaltmalı renkli daire. #}
+{% macro crest(team, logo=None) %}
+{% if logo %}<img class="crest crest-img" src="{{ logo }}" alt="" loading="lazy" width="32" height="32">
+{% else %}<span class="crest {{ team | avatar_class }}" aria-hidden="true">{{ team | crest_text }}</span>{% endif %}
 {% endmacro %}
 
 {% macro points_badge(p) %}

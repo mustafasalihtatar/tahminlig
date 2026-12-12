@@ -413,6 +413,7 @@ body { padding-bottom: 64px; }
 .team { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; font-size: 13px; font-weight: 500; line-height: 1.25; }
 .crest { width: 32px; height: 32px; font-size: 10px; flex: none; }
 .demo .crest { width: 40px; height: 40px; font-size: 12px; }
+.crest-img { border: 0; background: #fff; padding: 3px; object-fit: contain; }
 .score { font-family: var(--font-display); font-weight: 700; font-size: 40px; line-height: 1; text-align: center; }
 .goal-input {
   width: 44px;

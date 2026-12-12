@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 from urllib.parse import quote
 
@@ -7,13 +8,16 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
-from app import config
+from app import admin, config
 from app.db import create_tables
 from app.deps import NotLoggedIn
 from app.routes import router
 from app.templating import BASE_DIR, render
 
 SESSION_MAX_AGE = 14 * 24 * 60 * 60  # 14 gün
+
+# Kendi modüllerimizin INFO loglarının (ör. kalan API kotası) görünmesi için.
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
 
 @asynccontextmanager
@@ -33,6 +37,7 @@ app.add_middleware(
 )
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 app.include_router(router)
+app.include_router(admin.router)
 
 
 @app.exception_handler(NotLoggedIn)

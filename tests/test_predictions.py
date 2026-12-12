@@ -93,7 +93,7 @@ def test_prediction_rejected_when_status_is_not_ns(client, session_factory, now,
     assert saved(session_factory) == []
 
 
-@pytest.mark.parametrize("home, away", [("-1", "0"), ("a", "1"), ("", "2"), ("21", "0")])
+@pytest.mark.parametrize("home, away", [("-1", "0"), ("a", "1"), ("", "2"), ("21", "0"), ("²", "1"), ("1", "١")])
 def test_prediction_rejects_bad_scores(client, session_factory, now, home, away):
     register(client)
     match_id = add_match(session_factory, NOW + timedelta(hours=2))

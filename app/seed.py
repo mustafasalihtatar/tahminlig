@@ -1,18 +1,20 @@
 """Örnek maçlar ekler: python -m app.seed
+Örnek maçları (ve onlara yapılan tahminleri) siler: python -m app.seed --clear
 
 Bazı maçlar bitmiş (skorlu), bazıları canlı, çoğu önümüzdeki günlerde.
 Saatler çalıştırıldığı ana göre ayarlanır. Mevcut veriye dokunmaz: her örnek
 maçın sabit bir api_id'si var, o api_id zaten varsa maç atlanır.
 """
 
+import sys
 from datetime import datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app import clock
 from app.db import SessionLocal, create_tables
-from app.models import FINISHED, LIVE, NOT_STARTED, Match
+from app.models import FINISHED, LIVE, NOT_STARTED, Match, Prediction
 
 SEED_API_ID_START = 900_001  # gerçek API numaralarıyla çakışmasın diye yüksek
 
@@ -59,7 +61,20 @@ def seed(db: Session, now: datetime) -> int:
     return added
 
 
+def clear(db: Session) -> int:
+    """Örnek maçları siler, silinen sayısını döner. Gerçek (API'den gelen) maçlara dokunmaz."""
+    is_sample = Match.api_id.between(SEED_API_ID_START, SEED_API_ID_START + SAMPLE_COUNT - 1)
+    # Önce tahminler: maça bağlı tahmin varken maç silinemez (yabancı anahtar).
+    db.execute(delete(Prediction).where(Prediction.match_id.in_(select(Match.id).where(is_sample))))
+    deleted = db.execute(delete(Match).where(is_sample)).rowcount
+    db.commit()
+    return deleted
+
+
 if __name__ == "__main__":
     create_tables()
     with SessionLocal() as db:
-        print(f"{seed(db, clock.now())} örnek maç eklendi.")
+        if sys.argv[1:] == ["--clear"]:
+            print(f"{clear(db)} örnek maç silindi.")
+        else:
+            print(f"{seed(db, clock.now())} örnek maç eklendi.")

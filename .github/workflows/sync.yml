@@ -1,0 +1,57 @@
+name: Veri çekme
+
+# Fikstür ve sonuçları API-Football'dan çekmesi için uygulamanın /admin/sync uç noktasını çağırır.
+# Gerekenler (Settings > Secrets and variables > Actions):
+#   secrets.APP_URL     uygulamanın adresi, ör. https://tahminlig.onrender.com
+#   secrets.SYNC_TOKEN  uygulamadaki SYNC_TOKEN ile aynı değer
+#   vars.SYNC_ENABLED   "true" olmadıkça işler atlanır (yayına çıkana kadar kapalı)
+
+on:
+  schedule:
+    - cron: "0 3 * * *"         # her gün 03:00 UTC: full
+    - cron: "0 12-22/2 * * *"   # 12:00-22:00 UTC arası 2 saatte bir: recent
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Çekme modu
+        type: choice
+        options: [recent, full]
+        default: recent
+
+permissions: {}  # depoya erişim gerekmiyor
+
+jobs:
+  sync:
+    if: vars.SYNC_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Modu belirle
+        id: mode
+        env:
+          INPUT_MODE: ${{ inputs.mode }}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          if [ -n "$INPUT_MODE" ]; then
+            mode="$INPUT_MODE"
+          elif [ "$SCHEDULE" = "0 3 * * *" ]; then
+            mode=full
+          else
+            mode=recent
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "Mod: $mode"
+
+      - name: /admin/sync çağır
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
+          MODE: ${{ steps.mode.outputs.mode }}
+        # --max-time 120: Render ücretsiz planda uyuyan uygulama uyanana kadar bekle.
+        # --retry 1: ilk deneme başarısız olursa bir kez daha dene (toplam 2 deneme).
+        # --fail-with-body: 4xx/5xx'te işi başarısız say, yanıtı da göster.
+        run: |
+          curl --silent --show-error --fail-with-body \
+            --max-time 120 --retry 1 --retry-all-errors --retry-delay 10 \
+            -X POST \
+            -H "Authorization: Bearer $SYNC_TOKEN" \
+            "$APP_URL/admin/sync?mode=$MODE"

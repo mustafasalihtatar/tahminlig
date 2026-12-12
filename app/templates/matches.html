@@ -42,7 +42,7 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       {% endif %}
         <div class="match-grid">
-          <div class="team">{{ crest(m.home_team) }}<span>{{ m.home_team }}</span></div>
+          <div class="team">{{ crest(m.home_team, m.home_logo) }}<span>{{ m.home_team }}</span></div>
           {% if locked %}
           <div class="score">{{ m.home_goals if m.home_goals is not none else "–" }}</div>
           {% else %}
@@ -53,7 +53,7 @@
           <div class="match-mid">
             {% if m.status == "LIVE" %}
             <span class="mid-main is-live"><span class="live-dot" aria-hidden="true"></span>Canlı</span>
-            <span class="mid-sub">{{ m.kickoff_utc | hhmm }}</span>
+            <span class="mid-sub">{% if m.minute %}{{ m.minute }}'{% else %}{{ m.kickoff_utc | hhmm }}{% endif %}</span>
             {% elif m.status == FINISHED %}
             <span class="mid-main is-muted">MS</span><span class="mid-sub">Bitti</span>
             {% elif m.status == "PST" %}
@@ -72,7 +72,7 @@
                  pattern="[0-9]*" maxlength="2" required aria-label="{{ m.away_team }} gol tahmini"
                  value="{{ pred.away_goals if pred else '' }}" placeholder="–">
           {% endif %}
-          <div class="team">{{ crest(m.away_team) }}<span>{{ m.away_team }}</span></div>
+          <div class="team">{{ crest(m.away_team, m.away_logo) }}<span>{{ m.away_team }}</span></div>
         </div>
 
         <div class="match-foot">
