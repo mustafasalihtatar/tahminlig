@@ -61,12 +61,12 @@
   {% for m, preds in recent %}
   <article class="card recent">
     <div class="recent-head">
-      <span class="recent-team">{{ crest(m.home_team) }}{{ m.home_team }}</span>
+      <span class="recent-team">{{ crest(m.home_team, m.home_logo) }}{{ m.home_team }}</span>
       <span class="recent-score">
         {% if m.home_goals is not none %}{{ m.home_goals }} – {{ m.away_goals }}{% else %}– : –{% endif %}
         <span class="mid-sub">{{ "Bitti" if m.status == "FT" else "Canlı" if m.status == "LIVE" else "Başladı" }}</span>
       </span>
-      <span class="recent-team is-away">{{ m.away_team }}{{ crest(m.away_team) }}</span>
+      <span class="recent-team is-away">{{ m.away_team }}{{ crest(m.away_team, m.away_logo) }}</span>
     </div>
     <ul class="recent-list">
       {% for u in members %}

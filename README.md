@@ -39,6 +39,8 @@ pip install -r requirements-dev.txt
 
 # 3. (Optional) add sample matches; safe to run again, never touches existing data
 python -m app.seed
+# remove them again (also removes predictions on them)
+python -m app.seed --clear
 
 # 4. Start the development server
 uvicorn app.main:app --reload
@@ -46,6 +48,21 @@ uvicorn app.main:app --reload
 
 Then open <http://127.0.0.1:8000> in your browser.
 Health check: <http://127.0.0.1:8000/health> returns `{"status": "ok"}`.
+
+## Fetching real fixtures
+
+Matches and results come from [API-Football](https://www.api-football.com/).
+Set `FOOTBALL_API_KEY` in the environment (see `.env.example`), then:
+
+```bash
+python -m app.sync full    # yesterday .. 7 days ahead (9 requests)
+python -m app.sync recent  # yesterday and today (2 requests)
+```
+
+At most 80 requests per day are made (the free plan allows 100). In production the
+`Veri çekme` workflow calls `POST /admin/sync?mode=full|recent` on a schedule, with
+`Authorization: Bearer <SYNC_TOKEN>`. It is skipped until the repository variable
+`SYNC_ENABLED` is `true`; it needs the `APP_URL` and `SYNC_TOKEN` secrets.
 
 ## Running with Docker
 
@@ -71,6 +88,9 @@ pytest
 app/
   main.py            # FastAPI app setup
   routes.py          # pages and form handlers
+  admin.py           # token-protected POST /admin/sync
+  football_api.py    # API-Football HTTP client
+  sync.py            # fetch fixtures/results and upsert them
   models.py          # database tables (SQLAlchemy)
   scoring.py         # pure scoring function
   standings.py       # league tables, computed on request
@@ -88,5 +108,5 @@ docs/notlar/         # Learning notes for each stage (Turkish)
 3. [x] **CI** — GitHub Actions: run tests on every push
 4. [x] **Users and leagues** — accounts, invite codes and links
 5. [x] **Matches, predictions, scoring** — fixture page, prediction lock at kickoff, weekly and overall league tables
-6. [ ] **Fixture data** — fetch matches and results from a football data API
+6. [x] **Fixture data** — fetch matches and results from a football data API
 7. [ ] **Deployment + PostgreSQL** — host the app online, move from SQLite to PostgreSQL

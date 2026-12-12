@@ -1,5 +1,5 @@
 import secrets
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from sqlalchemy import DateTime, ForeignKey, String, TypeDecorator, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -107,6 +107,9 @@ class Match(Base):
     status: Mapped[str] = mapped_column(String(5), default=NOT_STARTED)
     home_goals: Mapped[int | None]
     away_goals: Mapped[int | None]
+    minute: Mapped[int | None]  # canlı maçta oynanan dakika, değilse boş
+    home_logo: Mapped[str | None] = mapped_column(String(255))  # logo adresi, yoksa boş
+    away_logo: Mapped[str | None] = mapped_column(String(255))
 
     def is_locked(self, now: datetime) -> bool:
         """Tahmin kaydedilemez/değiştirilemez mi? Maç başladıysa ya da durumu NS değilse evet."""
@@ -136,3 +139,12 @@ class Prediction(Base):
 
     user: Mapped[User] = relationship()
     match: Mapped[Match] = relationship()
+
+
+class ApiUsage(Base):
+    """Dış API'ye o gün (UTC) kaç istek atıldığı. Kota aşılmasın diye tutulur."""
+
+    __tablename__ = "api_usage"
+
+    day: Mapped[date] = mapped_column(primary_key=True)
+    requests: Mapped[int] = mapped_column(default=0)

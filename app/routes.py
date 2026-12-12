@@ -375,7 +375,8 @@ def matches_page(request: Request, user: User = Depends(current_user), db: Sessi
 
 def parse_goals(value: str) -> int | None:
     value = value.strip()
-    if not value.isdigit() or int(value) > MAX_GOALS:
+    # isascii(): "²" gibi Unicode rakamlarda isdigit() True döner ama int() hata verir.
+    if not (value.isascii() and value.isdigit()) or int(value) > MAX_GOALS:
         return None
     return int(value)
 
