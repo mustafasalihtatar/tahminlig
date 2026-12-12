@@ -4,14 +4,14 @@
 
 {% block hero %}
 <div class="hero-title">
-  <p class="eyebrow">{{ leagues | length }} lig · tek tahmin hepsinde sayılır</p>
+  <p class="eyebrow">{{ cards | length }} lig · tek tahmin hepsinde sayılır</p>
   <h1 class="page-title">Liglerim</h1>
 </div>
 {% endblock %}
 
 {% block content %}
 <div class="stack">
-  {% for league in leagues %}
+  {% for league, my_rank, week_points in cards %}
   <a class="card league-card" href="/leagues/{{ league.id }}">
     <div class="league-card-head">
       <span class="league-name">{{ league.name }}
@@ -20,9 +20,15 @@
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
     </div>
     <div class="league-card-foot">
-      <div class="stat">
-        <span class="stat-label">Davet kodu</span>
-        <span class="stat-value">{{ league.invite_code }}</span>
+      <div class="stats">
+        <div class="stat">
+          <span class="stat-label">Sıran</span>
+          <span class="stat-value">{{ my_rank }}.</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Bu hafta</span>
+          <span class="stat-value">{{ week_points }}<span class="stat-unit"> p</span></span>
+        </div>
       </div>
       <div class="members">
         <span class="avatars">

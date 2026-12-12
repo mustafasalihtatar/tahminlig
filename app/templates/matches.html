@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% from "_components.html" import crest, points_badge, lock_icon %}
+{% block title %}tahminlig — Fikstür{% endblock %}
+
+{% block topbar_right %}<span class="pill">Bu hafta <b class="num">{{ week_points }}</b> puan</span>{% endblock %}
+
+{% block hero %}
+<div class="hero-title">
+  <p class="eyebrow">Önümüzdeki 7 gün</p>
+  <h1 class="page-title">Fikstür</h1>
+  {% if next_lock %}
+  <p class="hero-sub">Sıradaki kilit <b>{% if next_lock_day != "Bugün" %}{{ next_lock_day }} {% endif %}{{ next_lock.kickoff_utc | hhmm }}</b> · {{ next_lock.home_team }} – {{ next_lock.away_team }}</p>
+  {% endif %}
+</div>
+{% if days %}
+<nav class="day-nav" aria-label="Günler">
+  {% for day in days %}
+  <a href="#gun-{{ day.date.isoformat() }}"{% if loop.first %} class="is-first"{% endif %}>
+    <span>{{ day.short }}</span><b>{{ day.date.day }}</b>
+  </a>
+  {% endfor %}
+</nav>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+{% for day in days %}
+<section id="gun-{{ day.date.isoformat() }}" class="day">
+  <h2 class="day-title">{{ day.label }} <span>{{ day.text }}</span></h2>
+  {% for comp_name, matches in day.groups %}
+  <div class="group-head">
+    <h3 class="section-title">{{ comp_name }}</h3>
+    <span class="hint">{{ matches | length }} maç</span>
+  </div>
+  <div class="stack">
+    {% for m in matches %}
+    {% set pred = preds.get(m.id) %}
+    {% set locked = m.is_locked(now) %}
+    <article class="card match" id="mac-{{ m.id }}">
+      {% if not locked %}
+      <form method="post" action="/matches/{{ m.id }}/predict">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {% endif %}
+        <div class="match-grid">
+          <div class="team">{{ crest(m.home_team) }}<span>{{ m.home_team }}</span></div>
+          {% if locked %}
+          <div class="score">{{ m.home_goals if m.home_goals is not none else "–" }}</div>
+          {% else %}
+          <input class="goal-input{% if pred %} is-saved{% endif %}" name="home_goals" type="text" inputmode="numeric"
+                 pattern="[0-9]*" maxlength="2" required aria-label="{{ m.home_team }} gol tahmini"
+                 value="{{ pred.home_goals if pred else '' }}" placeholder="–">
+          {% endif %}
+          <div class="match-mid">
+            {% if m.status == "LIVE" %}
+            <span class="mid-main is-live"><span class="live-dot" aria-hidden="true"></span>Canlı</span>
+            <span class="mid-sub">{{ m.kickoff_utc | hhmm }}</span>
+            {% elif m.status == FINISHED %}
+            <span class="mid-main is-muted">MS</span><span class="mid-sub">Bitti</span>
+            {% elif m.status == "PST" %}
+            <span class="mid-main is-muted">ERT</span><span class="mid-sub">Ertelendi</span>
+            {% elif m.status == "CANC" %}
+            <span class="mid-main is-muted">İPT</span><span class="mid-sub">İptal</span>
+            {% else %}
+            <span class="mid-main">{{ m.kickoff_utc | hhmm }}</span>
+            <span class="mid-sub">{{ "Başladı" if locked else day.label }}</span>
+            {% endif %}
+          </div>
+          {% if locked %}
+          <div class="score">{{ m.away_goals if m.away_goals is not none else "–" }}</div>
+          {% else %}
+          <input class="goal-input{% if pred %} is-saved{% endif %}" name="away_goals" type="text" inputmode="numeric"
+                 pattern="[0-9]*" maxlength="2" required aria-label="{{ m.away_team }} gol tahmini"
+                 value="{{ pred.away_goals if pred else '' }}" placeholder="–">
+          {% endif %}
+          <div class="team">{{ crest(m.away_team) }}<span>{{ m.away_team }}</span></div>
+        </div>
+
+        <div class="match-foot">
+          {% if not locked %}
+            {% if pred %}
+            <span class="saved"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L19 7"></path></svg>Kaydedildi · {{ remaining(m.kickoff_utc, now) }} sonra kilit</span>
+            <button type="submit" class="btn btn-outline btn-small">Güncelle</button>
+            {% else %}
+            <span class="missing">Tahmin yok · {{ remaining(m.kickoff_utc, now) }} kaldı</span>
+            <button type="submit" class="btn btn-primary btn-small">Kaydet</button>
+            {% endif %}
+          {% elif m.status == FINISHED and pred and m.home_goals is not none %}
+            <span>Tahminin <b>{{ pred.home_goals }} – {{ pred.away_goals }}</b></span>
+            {{ points_badge(points(pred.home_goals, pred.away_goals, m.home_goals, m.away_goals)) }}
+          {% elif pred %}
+            <span class="locked">{{ lock_icon() }}Tahminin <b>{{ pred.home_goals }} – {{ pred.away_goals }}</b> · kilitli</span>
+          {% else %}
+            <span class="locked">{{ lock_icon() }}Tahmin yok · kilitli</span>
+          {% endif %}
+        </div>
+      {% if not locked %}</form>{% endif %}
+    </article>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</section>
+{% else %}
+<p class="empty">Önümüzdeki 7 günde maç yok.</p>
+{% endfor %}
+{% endblock %}

@@ -32,3 +32,19 @@
   <span class="hint">Kurunca sana bir davet kodu ve linki verilir.</span>
 </form>
 {% endmacro %}
+
+{# Takım arması: logo yok, kısaltmalı renkli daire. #}
+{% macro crest(team) %}
+<span class="crest {{ team | avatar_class }}" aria-hidden="true">{{ team | crest_text }}</span>
+{% endmacro %}
+
+{% macro points_badge(p) %}
+{% if p == 3 %}<span class="badge badge-accent">+3 · tam skor</span>
+{% elif p == 2 %}<span class="badge badge-soft">+2 · gol farkı</span>
+{% elif p == 1 %}<span class="badge badge-soft">+1 · sonuç</span>
+{% else %}<span class="badge badge-none">0 puan</span>{% endif %}
+{% endmacro %}
+
+{% macro lock_icon() %}
+<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
+{% endmacro %}

@@ -49,6 +49,12 @@ def http_error(request: Request, exc: StarletteHTTPException):
     return render(request, "error.html", status_code=exc.status_code, message=exc.detail)
 
 
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    # Bazı tarayıcılar <link rel="icon"> yerine doğrudan bu adresi ister.
+    return RedirectResponse("/static/favicon.svg", status_code=301)
+
+
 @app.get("/health")
 def health():
     return {"status": "ok"}

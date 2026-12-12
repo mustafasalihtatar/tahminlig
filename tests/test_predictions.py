@@ -1,0 +1,242 @@
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from sqlalchemy import func, select
+
+from app import clock, standings
+from app.models import League, Match, Membership, Prediction, User
+from app.seed import SAMPLE_COUNT, seed
+from tests.conftest import create_league, csrf_from, register
+
+NOW = datetime(2026, 12, 12, 12, 0, tzinfo=timezone.utc)  # Cumartesi 15:00 İstanbul
+
+
+@pytest.fixture
+def now(monkeypatch):
+    """Uygulamanın "şimdi"sini sabitler. Testte zamanı ilerletmek için: now.set(yeni_zaman)."""
+
+    class Clock:
+        value = NOW
+
+        def set(self, value):
+            self.value = value
+
+    c = Clock()
+    monkeypatch.setattr(clock, "now", lambda: c.value)
+    return c
+
+
+def add_match(session_factory, kickoff, status="NS", home_goals=None, away_goals=None, api_id=None) -> int:
+    with session_factory() as db:
+        api_id = api_id or (db.scalar(select(func.count()).select_from(Match)) + 1)
+        match = Match(
+            api_id=api_id, competition="SL", home_team="Galatasaray", away_team="Fenerbahçe",
+            kickoff_utc=kickoff, status=status, home_goals=home_goals, away_goals=away_goals,
+        )
+        db.add(match)
+        db.commit()
+        return match.id
+
+
+def add_prediction(session_factory, username, match_id, home, away):
+    with session_factory() as db:
+        user_id = db.scalar(select(User.id).where(User.username == username))
+        db.add(Prediction(user_id=user_id, match_id=match_id, home_goals=home, away_goals=away))
+        db.commit()
+
+
+def predict(client, match_id, home, away):
+    token = csrf_from(client, "/matches")
+    return client.post(
+        f"/matches/{match_id}/predict",
+        data={"home_goals": str(home), "away_goals": str(away), "csrf_token": token},
+    )
+
+
+def saved(session_factory):
+    with session_factory() as db:
+        return [(p.home_goals, p.away_goals) for p in db.scalars(select(Prediction))]
+
+
+# --- Kilit -------------------------------------------------------------------
+
+
+def test_prediction_accepted_one_minute_before_kickoff(client, session_factory, now):
+    register(client)
+    match_id = add_match(session_factory, NOW + timedelta(minutes=1))
+    response = predict(client, match_id, 2, 1)
+    assert response.status_code == 303
+    assert saved(session_factory) == [(2, 1)]
+
+    # Güncelleme de kabul (aynı satır güncellenir, yeni satır açılmaz).
+    assert predict(client, match_id, 0, 0).status_code == 303
+    assert saved(session_factory) == [(0, 0)]
+
+
+def test_prediction_rejected_after_kickoff(client, session_factory, now):
+    register(client)
+    match_id = add_match(session_factory, NOW + timedelta(minutes=1))
+    assert predict(client, match_id, 2, 1).status_code == 303
+
+    now.set(NOW + timedelta(minutes=1))  # tam başlama anı
+    assert predict(client, match_id, 3, 3).status_code == 403
+    now.set(NOW + timedelta(minutes=30))
+    assert predict(client, match_id, 3, 3).status_code == 403
+    assert saved(session_factory) == [(2, 1)]  # eski tahmin değişmedi
+
+
+@pytest.mark.parametrize("status", ["LIVE", "FT", "PST", "CANC"])
+def test_prediction_rejected_when_status_is_not_ns(client, session_factory, now, status):
+    register(client)
+    match_id = add_match(session_factory, NOW + timedelta(days=1), status=status)
+    assert predict(client, match_id, 1, 0).status_code == 403
+    assert saved(session_factory) == []
+
+
+@pytest.mark.parametrize("home, away", [("-1", "0"), ("a", "1"), ("", "2"), ("21", "0")])
+def test_prediction_rejects_bad_scores(client, session_factory, now, home, away):
+    register(client)
+    match_id = add_match(session_factory, NOW + timedelta(hours=2))
+    assert predict(client, match_id, home, away).status_code == 400
+    assert saved(session_factory) == []
+
+
+def test_prediction_requires_login(client, session_factory, now):
+    match_id = add_match(session_factory, NOW + timedelta(hours=2))
+    response = client.post(f"/matches/{match_id}/predict", data={"home_goals": "1", "away_goals": "0"})
+    assert response.status_code in (303, 403)
+    assert saved(session_factory) == []
+
+
+# --- Görünürlük ----------------------------------------------------------------
+
+
+def make_league(client_factory, session_factory, *usernames):
+    """İlk kullanıcı ligi kurar, diğerleri koda katılır. Tarayıcıları döner."""
+    clients = {}
+    for name in usernames:
+        clients[name] = client_factory()
+        register(clients[name], name)
+    create_league(clients[usernames[0]])
+    with session_factory() as db:
+        league = db.scalar(select(League))
+        for name in usernames[1:]:
+            user_id = db.scalar(select(User.id).where(User.username == name))
+            db.add(Membership(user_id=user_id, league_id=league.id))
+        db.commit()
+        return clients, league.id
+
+
+def test_others_prediction_hidden_until_kickoff(client_factory, session_factory, now):
+    clients, league_id = make_league(client_factory, session_factory, "ali", "veli")
+    match_id = add_match(session_factory, NOW + timedelta(hours=1))
+    assert predict(clients["veli"], match_id, 4, 3).status_code == 303
+
+    page = clients["ali"].get(f"/leagues/{league_id}").text
+    assert "4 – 3" not in page  # maç başlamadı: veli'nin tahmini görünmez
+
+    now.set(NOW + timedelta(hours=1, minutes=5))  # maç başladı (durum hâlâ NS olsa bile)
+    page = clients["ali"].get(f"/leagues/{league_id}").text
+    assert "4 – 3" in page
+
+
+def test_recent_matches_never_include_future_predictions(client_factory, session_factory, now):
+    clients, _ = make_league(client_factory, session_factory, "ali")
+    future = add_match(session_factory, NOW + timedelta(hours=1))
+    add_prediction(session_factory, "ali", future, 1, 0)
+    with session_factory() as db:
+        assert standings.recent_matches(db, [1], NOW) == []
+
+
+def test_matches_page_shows_my_prediction_and_points(client, session_factory, now):
+    register(client)
+    finished = add_match(session_factory, NOW - timedelta(hours=3), status="FT", home_goals=2, away_goals=2)
+    upcoming = add_match(session_factory, NOW + timedelta(hours=2, minutes=14))
+    add_prediction(session_factory, "ali", finished, 1, 1)
+    add_prediction(session_factory, "ali", upcoming, 3, 0)
+    page = client.get("/matches").text
+    assert "+2 · gol farkı" in page  # 1-1 tahmini, 2-2 bitti
+    assert "2 sa 14 dk sonra kilit" in page
+    assert 'value="3"' in page  # kayıtlı tahmin formda
+
+
+# --- Sıralama ------------------------------------------------------------------
+
+
+def test_standings_order_and_tie_breaks(client_factory, session_factory, now):
+    make_league(client_factory, session_factory, "ali", "veli", "ayse", "zeki", "can")
+    m1 = add_match(session_factory, NOW - timedelta(days=1), status="FT", home_goals=2, away_goals=1)
+    m2 = add_match(session_factory, NOW - timedelta(hours=5), status="FT", home_goals=1, away_goals=0)
+    live = add_match(session_factory, NOW - timedelta(minutes=30), status="LIVE", home_goals=1, away_goals=0)
+
+    # ayse: 3 + 1 = 4, veli: 2 + 2 = 4 -> eşit puan, ayse'nin tam skoru fazla
+    add_prediction(session_factory, "ayse", m1, 2, 1)  # 3 (tam skor)
+    add_prediction(session_factory, "ayse", m2, 3, 0)  # 1
+    add_prediction(session_factory, "veli", m1, 3, 2)  # 2
+    add_prediction(session_factory, "veli", m2, 2, 1)  # 2
+    # ali ve zeki: ikisi de 1 puan, 0 tam skor -> kullanıcı adına göre
+    add_prediction(session_factory, "zeki", m1, 3, 0)  # 1
+    add_prediction(session_factory, "ali", m1, 4, 0)  # 1
+    # can: biten maçlarda 0, canlı maçta "tam skor" ama canlı maç sayılmaz
+    add_prediction(session_factory, "can", m1, 0, 2)  # 0
+    add_prediction(session_factory, "can", live, 1, 0)
+
+    with session_factory() as db:
+        users = list(db.scalars(select(User)))
+        rows = standings.table(db, users)
+    assert [(r.rank, r.user.username, r.points, r.exact) for r in rows] == [
+        (1, "ayse", 4, 1),
+        (2, "veli", 4, 0),
+        (3, "ali", 1, 0),
+        (4, "zeki", 1, 0),
+        (5, "can", 0, 0),
+    ]
+
+
+def test_standings_page_and_my_leagues_card(client_factory, session_factory, now):
+    clients, league_id = make_league(client_factory, session_factory, "ali", "veli")
+    m1 = add_match(session_factory, NOW - timedelta(hours=5), status="FT", home_goals=1, away_goals=0)
+    add_prediction(session_factory, "veli", m1, 1, 0)
+    add_prediction(session_factory, "ali", m1, 0, 1)
+
+    page = clients["ali"].get(f"/leagues/{league_id}?tab=general").text
+    table = page[page.index("<tbody>"):page.index("</tbody>")]
+    assert table.index("veli") < table.index("ali")  # veli önde
+    assert "+3 · tam skor" in page  # son maçlarda veli'nin puanı
+
+    home = clients["ali"].get("/").text
+    assert "Sıran" in home and "2." in home  # ali ikinci
+    assert "Bu hafta" in home
+
+
+def test_week_boundary_in_standings(client_factory, session_factory, now):
+    make_league(client_factory, session_factory, "ali")
+    sunday = datetime(2026, 12, 13, 23, 30, tzinfo=clock.ISTANBUL)
+    monday = datetime(2026, 12, 14, 0, 30, tzinfo=clock.ISTANBUL)
+    m_sun = add_match(session_factory, sunday, status="FT", home_goals=1, away_goals=0)
+    m_mon = add_match(session_factory, monday, status="FT", home_goals=2, away_goals=2)
+    add_prediction(session_factory, "ali", m_sun, 1, 0)  # 3 puan
+    add_prediction(session_factory, "ali", m_mon, 0, 0)  # 2 puan
+
+    with session_factory() as db:
+        users = list(db.scalars(select(User)))
+        this_week = standings.table(db, users, *clock.week_bounds(sunday + timedelta(minutes=10)))
+        next_week = standings.table(db, users, *clock.week_bounds(monday + timedelta(hours=10)))
+        overall = standings.table(db, users)
+    assert this_week[0].points == 3  # Pazar 23:30 maçı o haftada
+    assert next_week[0].points == 2  # Pazartesi 00:30 maçı yeni haftada
+    assert overall[0].points == 5
+
+
+# --- Örnek veri ----------------------------------------------------------------
+
+
+def test_seed_is_idempotent_and_keeps_existing_data(session_factory):
+    other = add_match(session_factory, NOW, api_id=1)
+    with session_factory() as db:
+        assert seed(db, NOW) == SAMPLE_COUNT
+        assert seed(db, NOW) == 0  # ikinci çalıştırma bir şey eklemez
+        assert db.scalar(select(func.count()).select_from(Match)) == SAMPLE_COUNT + 1
+        assert db.get(Match, other).home_team == "Galatasaray"
+        statuses = {m.status for m in db.scalars(select(Match))}
+        assert {"FT", "NS"} <= statuses
