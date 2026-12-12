@@ -1,3 +1,5 @@
+[![CI](https://github.com/mustafasalihtatar/tahminlig/actions/workflows/ci.yml/badge.svg)](https://github.com/mustafasalihtatar/tahminlig/actions/workflows/ci.yml)
+
 # tahminlig
 
 A score prediction league for groups of friends.
@@ -74,7 +76,7 @@ docs/notlar/         # Learning notes for each stage (Turkish)
 
 1. [x] **Skeleton** — FastAPI app, Jinja2 page, health endpoint, tests
 2. [x] **Docker** — containerize the app
-3. [ ] **CI** — GitHub Actions: run tests on every push
+3. [x] **CI** — GitHub Actions: run tests on every push
 4. [ ] **Users, leagues, predictions** — accounts, invite codes, scoring, league table
 5. [ ] **Fixture data** — fetch matches and results from a football data API
 6. [ ] **Deployment + PostgreSQL** — host the app online, move from SQLite to PostgreSQL
