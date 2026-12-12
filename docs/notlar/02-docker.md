@@ -24,7 +24,7 @@ imaja girmesin diye bağımlılıklar ayrıldı: imaj küçük kalır, saldırı
 - **slim imaj:** Tam Python imajından çok daha küçük (daha hızlı indirme, daha az paket = daha az açık).
 - **Root olmayan kullanıcı:** Uygulama ele geçirilse bile saldırgan konteynerde root yetkisine sahip olmaz.
 - **PORT değişkeni:** CMD shell biçiminde olduğu için `${PORT:-8000}` açılır; varsayılan 8000.
-  (Bedeli: shell PID 1 olur, sinyaller uvicorn'a doğrudan gitmeyebilir; Docker bunu uyarı olarak gösterir.)
+  (Shell biçiminde shell PID 1 olur ve `docker stop`'un SIGTERM'i uvicorn'a ulaşmayabilir; bu yüzden `exec uvicorn ...` yazıyoruz: shell'in yerine uvicorn geçer, PID 1 olur ve sinyali doğrudan alır.)
 
 ## Mülakat soruları
 
