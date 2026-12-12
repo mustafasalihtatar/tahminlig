@@ -1,54 +1,116 @@
 {% extends "base.html" %}
-{% from "_components.html" import avatar %}
+{% from "_components.html" import avatar, crest, points_badge %}
 {% block title %}tahminlig — {{ league.name }}{% endblock %}
 
 {% block hero %}
 <div class="hero-title">
-  <p class="eyebrow">{{ league.memberships | length }} üye</p>
-  <h1 class="page-title">{{ league.name }}</h1>
+  <p class="eyebrow">{{ league.name }} · {{ members | length }} üye</p>
+  <h1 class="page-title">Sıralama</h1>
 </div>
+<nav class="tabs" aria-label="Sıralama türü">
+  <a href="?tab=week"{% if tab == "week" %} aria-current="page"{% endif %}>Bu hafta <span>{{ week_text }}</span></a>
+  <a href="?tab=general"{% if tab == "general" %} aria-current="page"{% endif %}>Genel</a>
+</nav>
 {% endblock %}
 
 {% block content %}
+{% if rows | length >= 3 %}
+<div class="podium" aria-hidden="true">
+  {% for row in [rows[1], rows[0], rows[2]] %}
+  <div class="podium-step podium-{{ row.rank }}">
+    <span class="podium-rank">P{{ row.rank }}</span>
+    <span class="avatar avatar-lg {{ row.user.username | avatar_class }}">{{ row.user.username | initials }}</span>
+    <span class="podium-name">{{ row.user.username }}</span>
+    <span class="podium-points">{{ row.points }}<span> puan</span></span>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<table class="standings">
+  <caption class="visually-hidden">{{ "Bu haftanın" if tab == "week" else "Genel" }} sıralaması</caption>
+  <thead>
+    <tr><th scope="col">#</th><th scope="col">Oyuncu</th><th scope="col"><abbr title="Tam skor">TS</abbr></th><th scope="col">Puan</th></tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+    <tr{% if row.user.id == user.id %} class="is-me"{% endif %}>
+      <td><span class="rank rank-{{ row.rank }}">{{ row.rank }}</span></td>
+      <td>
+        <div class="player">
+          {{ avatar(row.user.username) }}
+          <div class="player-text">
+            <span class="player-name">{{ row.user.username }}
+              {% if row.user.id == user.id %}<span class="me-tag">SEN</span>{% endif %}
+              {% if row.user.id == league.owner_id %}<span class="tag">Kurucu</span>{% endif %}
+            </span>
+            <span class="hint">{{ row.predicted }} tahmin</span>
+          </div>
+        </div>
+      </td>
+      <td class="num-cell">{{ row.exact }}</td>
+      <td class="num-cell points-cell">{{ row.points }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+<p class="table-note">TS: tam skor sayısı. Puan eşitse TS fazla olan, o da eşitse kullanıcı adı alfabetik önce olan üstte. Sadece biten maçlar sayılır.</p>
+
+<h2 class="section-title">Son maçlar</h2>
 <div class="stack">
-  <h2 class="section-title">Davet et</h2>
-  <div class="card form">
+  {% for m, preds in recent %}
+  <article class="card recent">
+    <div class="recent-head">
+      <span class="recent-team">{{ crest(m.home_team) }}{{ m.home_team }}</span>
+      <span class="recent-score">
+        {% if m.home_goals is not none %}{{ m.home_goals }} – {{ m.away_goals }}{% else %}– : –{% endif %}
+        <span class="mid-sub">{{ "Bitti" if m.status == "FT" else "Canlı" if m.status == "LIVE" else "Başladı" }}</span>
+      </span>
+      <span class="recent-team is-away">{{ m.away_team }}{{ crest(m.away_team) }}</span>
+    </div>
+    <ul class="recent-list">
+      {% for u in members %}
+      {% set p = preds.get(u.id) %}
+      <li>
+        {{ avatar(u.username, "avatar-sm") }}
+        <span class="member-name">{{ u.username }}</span>
+        {% if p %}
+        <b class="num">{{ p.home_goals }} – {{ p.away_goals }}</b>
+        {% if m.status == "FT" and m.home_goals is not none %}{{ points_badge(points(p.home_goals, p.away_goals, m.home_goals, m.away_goals)) }}{% endif %}
+        {% else %}
+        <span class="hint">tahmin yok</span>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </article>
+  {% else %}
+  <p class="empty">Henüz başlamış maç yok. Tahminler maç başlayınca burada görünür.</p>
+  {% endfor %}
+</div>
+
+<h2 class="section-title">Davet et</h2>
+<section class="card invite-card">
+  <div class="stat">
     <span class="stat-label">Davet kodu</span>
     <span class="invite-code">{{ league.invite_code }}</span>
-    <label for="invite-link">Davet linki</label>
-    <div class="row">
-      <input id="invite-link" type="text" value="{{ invite_link }}" readonly>
-      <button type="button" class="btn btn-primary btn-inline" id="copy-btn">Kopyala</button>
-    </div>
-    <span class="hint" id="copy-status" role="status">Linki arkadaşına gönder, tek dokunuşla katılsın.</span>
   </div>
-
-  <h2 class="section-title">Üyeler</h2>
-  <ul class="card member-list">
-    {% for m in league.memberships %}
-    <li class="member">
-      {{ avatar(m.user.username) }}
-      <span class="member-name">{{ m.user.username }}</span>
-      {% if m.user_id == league.owner_id %}<span class="tag">Kurucu</span>{% endif %}
-    </li>
-    {% endfor %}
-  </ul>
-  <a class="back" href="/">← Liglerim</a>
-</div>
+  <button type="button" class="btn btn-primary btn-inline" id="copy-btn" data-link="{{ invite_link }}">Linki kopyala</button>
+</section>
+<p class="hint" id="copy-status" role="status">Davet linki: {{ invite_link }}</p>
+<a class="back" href="/">← Liglerim</a>
 {% endblock %}
 
 {% block footer %}
 <script>
   const btn = document.getElementById("copy-btn");
-  const link = document.getElementById("invite-link");
   const status = document.getElementById("copy-status");
   btn.addEventListener("click", async () => {
     try {
-      await navigator.clipboard.writeText(link.value);
-      status.textContent = "Link kopyalandı.";
+      await navigator.clipboard.writeText(btn.dataset.link);
+      status.textContent = "Link kopyalandı. Arkadaşına gönder, tek dokunuşla katılsın.";
     } catch (e) {
-      link.select();
-      status.textContent = "Link seçildi; kopyalamak için Ctrl+C.";
+      status.textContent = "Kopyalanamadı; linki elle kopyala: " + btn.dataset.link;
     }
   });
 </script>

@@ -1,3 +1,5 @@
+import re
+
 from sqlalchemy import func, select
 
 from app.models import League, Membership, User
@@ -143,13 +145,56 @@ def test_join_link_flow_for_new_user(client_factory, session_factory):
     page = newcomer.get(f"/join/{code}")  # giriş yok: davet bannerlı giriş sayfası
     assert page.status_code == 200
     assert "seni" in page.text and "Kampüs Ligi" in page.text
+    assert count(session_factory, Membership) == 1  # GET hiçbir şeyi değiştirmez
+
+    # Kayıt formu gönderilince ikinci bir onay olmadan lige katılır.
     response = register_with_next(newcomer, f"/join/{code}")
-    assert response.headers["location"] == f"/join/{code}"
-    confirm = newcomer.get(f"/join/{code}")
-    token = csrf_from(newcomer, f"/join/{code}")
-    assert "Lige katıl" in confirm.text
-    assert newcomer.post(f"/join/{code}", data={"csrf_token": token}).status_code == 303
+    assert response.status_code == 303
+    assert response.headers["location"].startswith("/leagues/")
     assert count(session_factory, Membership) == 2
+    assert newcomer.get(response.headers["location"]).status_code == 200
+
+
+def test_join_link_login_joins_directly(client_factory, session_factory):
+    owner = client_factory()
+    register(owner, "ali")
+    create_league(owner)
+    code = league_code(session_factory)
+    register(client_factory(), "veli")  # hesabı olan ama üye olmayan biri
+
+    friend = client_factory()
+    page = friend.get(f"/join/{code}")
+    assert "Giriş yap ve lige katıl" in page.text
+    token = re.search(r'name="csrf_token" value="([^"]+)"', page.text).group(1)
+    response = friend.post(
+        "/login",
+        data={"username": "veli", "password": "sifre1234", "csrf_token": token, "next": f"/join/{code}"},
+    )
+    assert response.status_code == 303
+    assert response.headers["location"].startswith("/leagues/")
+    assert count(session_factory, Membership) == 2
+
+    # Zaten üyeyken tekrar davet linkiyle giriş yapmak ikinci üyelik açmaz.
+    again = client_factory()
+    token = csrf_from(again, f"/login?next=/join/{code}")
+    again.post(
+        "/login",
+        data={"username": "veli", "password": "sifre1234", "csrf_token": token, "next": f"/join/{code}"},
+    )
+    assert count(session_factory, Membership) == 2
+
+
+def test_login_page_with_join_next_does_not_join(client_factory, session_factory):
+    owner = client_factory()
+    register(owner, "ali")
+    create_league(owner)
+    code = league_code(session_factory)
+    # Giriş yapmış biri /login?next=/join/... açsa bile GET isteği üyelik eklemez.
+    friend = client_factory()
+    register(friend, "veli")
+    friend.get(f"/login?next=/join/{code}")
+    friend.get(f"/register?next=/join/{code}")
+    assert count(session_factory, Membership) == 1
 
 
 def register_with_next(client, next_path):

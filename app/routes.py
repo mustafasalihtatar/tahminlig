@@ -1,4 +1,5 @@
 import re
+from datetime import timedelta
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
@@ -6,9 +7,10 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
+from app import clock, standings
 from app.db import get_db
 from app.deps import current_user, optional_user, verify_csrf
-from app.models import League, Membership, User, new_invite_code
+from app.models import COMPETITIONS, FINISHED, League, Match, Membership, Prediction, User, new_invite_code
 from app.security import hash_password, new_csrf_token, verify_password
 from app.templating import render
 
@@ -17,6 +19,8 @@ router = APIRouter()
 USERNAME_RE = re.compile(r"[A-Za-z0-9_]{3,20}")
 PASSWORD_MIN, PASSWORD_MAX = 8, 128
 LEAGUE_NAME_MAX = 30
+MAX_GOALS = 20
+JOIN_PATH_RE = re.compile(r"/join/([A-Za-z0-9]+)")
 
 # Kullanıcı adı yokken de scrypt'i çalıştırmak için (süreden kullanıcı adı sızmasın).
 _DUMMY_HASH = hash_password("kullanici-yok")
@@ -74,6 +78,21 @@ def league_by_code(db: Session, code: str) -> League | None:
     return db.scalar(select(League).where(League.invite_code == code.strip().upper()))
 
 
+def invite_league(db: Session, next: str) -> League | None:
+    """Giriş/kayıt davet linkinden geldiyse (next=/join/KOD) o lig."""
+    m = JOIN_PATH_RE.fullmatch(next)
+    return league_by_code(db, m.group(1)) if m else None
+
+
+def after_login(db: Session, user: User, next: str) -> RedirectResponse:
+    """Giriş/kayıt sonrası yönlendirme. Davet linkiyle gelindiyse lige hemen katılır."""
+    league = invite_league(db, next)
+    if league is not None:
+        join_league(db, user, league)  # zaten üyeyse bir şey yapmaz
+        return redirect(f"/leagues/{league.id}")
+    return redirect(safe_next(next))
+
+
 # --- Ana sayfa ---------------------------------------------------------------
 
 
@@ -81,17 +100,29 @@ def league_by_code(db: Session, code: str) -> League | None:
 def home(request: Request, user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
     if user is None:
         return render(request, "home.html")
-    return render(request, "leagues.html", user=user, leagues=leagues_of(db, user))
+    leagues = leagues_of(db, user)
+    # Tahminler lige bağlı olmadığı için puanları bir kez hesaplayıp her lige dağıtıyoruz.
+    users = {m.user_id: m.user for league in leagues for m in league.memberships}
+    overall = standings.totals(db, list(users))
+    week = standings.totals(db, list(users), *clock.week_bounds(clock.now()))
+    cards = []
+    for league in leagues:
+        members = [m.user for m in league.memberships]
+        my_row = next(r for r in standings.rank(members, overall) if r.user.id == user.id)
+        cards.append((league, my_row.rank, week.get(user.id, (0, 0, 0))[0]))
+    return render(request, "leagues.html", user=user, cards=cards, nav="leagues")
 
 
 # --- Kayıt / giriş / çıkış ---------------------------------------------------
 
 
 @router.get("/register")
-def register_form(request: Request, next: str = "", user: User | None = Depends(optional_user)):
+def register_form(
+    request: Request, next: str = "", user: User | None = Depends(optional_user), db: Session = Depends(get_db)
+):
     if user:
         return redirect("/")
-    return render(request, "register.html", next=next)
+    return render(request, "register.html", next=next, league=invite_league(db, next))
 
 
 @router.post("/register", dependencies=[Depends(verify_csrf)])
@@ -122,16 +153,21 @@ def register(
             error = "Bu kullanıcı adı alınmış."
 
     if error:
-        return render(request, "register.html", status_code=400, error=error, username=username, next=next)
+        return render(
+            request, "register.html", status_code=400, error=error, username=username, next=next,
+            league=invite_league(db, next),
+        )
     log_in(request, user)
-    return redirect(safe_next(next))
+    return after_login(db, user, next)
 
 
 @router.get("/login")
-def login_form(request: Request, next: str = "", user: User | None = Depends(optional_user)):
+def login_form(
+    request: Request, next: str = "", user: User | None = Depends(optional_user), db: Session = Depends(get_db)
+):
     if user:
         return redirect("/")
-    return render(request, "login.html", next=next)
+    return render(request, "login.html", next=next, league=invite_league(db, next))
 
 
 @router.post("/login", dependencies=[Depends(verify_csrf)])
@@ -149,9 +185,10 @@ def login(
         return render(
             request, "login.html", status_code=400,
             error="Kullanıcı adı ya da şifre yanlış.", username=username, next=next,
+            league=invite_league(db, next),
         )
     log_in(request, user)
-    return redirect(safe_next(next))
+    return after_login(db, user, next)
 
 
 @router.post("/logout", dependencies=[Depends(verify_csrf)])
@@ -196,6 +233,7 @@ def new_league(
 def league_detail(
     request: Request,
     league_id: int,
+    tab: str = "week",
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
@@ -207,8 +245,31 @@ def league_detail(
     # Üye olmayana "yok" deriz (404): lig var mı yok mu bilgisini de vermeyelim.
     if league is None or user.id not in {m.user_id for m in league.memberships}:
         raise HTTPException(status_code=404, detail="Lig bulunamadı.")
-    invite_link = f"{request.base_url}join/{league.invite_code}"
-    return render(request, "league_detail.html", user=user, league=league, invite_link=invite_link)
+
+    now = clock.now()
+    week_start, week_end = clock.week_bounds(now)
+    tab = "general" if tab == "general" else "week"
+    members = [m.user for m in league.memberships]
+    if tab == "week":
+        rows = standings.table(db, members, week_start, week_end)
+    else:
+        rows = standings.table(db, members)
+    week_text = clock.range_text(
+        clock.to_istanbul(week_start).date(), clock.to_istanbul(week_end - timedelta(days=1)).date()
+    )
+    return render(
+        request, "league_detail.html", user=user, league=league, nav="standings",
+        tab=tab, rows=rows, week_text=week_text, members=members,
+        recent=standings.recent_matches(db, [u.id for u in members], now),
+        invite_link=f"{request.base_url}join/{league.invite_code}",
+    )
+
+
+@router.get("/standings")
+def standings_shortcut(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Alt menüdeki "Sıralama": ilk ligin sıralaması (lig yoksa Liglerim)."""
+    leagues = leagues_of(db, user)
+    return redirect(f"/leagues/{leagues[0].id}" if leagues else "/")
 
 
 # --- Katılma ------------------------------------------------------------------
@@ -262,3 +323,90 @@ def join_by_link(
         raise HTTPException(status_code=404, detail="Davet linki geçersiz.")
     join_league(db, user, league)
     return redirect(f"/leagues/{league.id}")
+
+
+# --- Maçlar ve tahminler -------------------------------------------------------
+
+
+@router.get("/matches")
+def matches_page(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    now = clock.now()
+    # Bugünün başından (İstanbul) önümüzdeki 7 güne kadar.
+    matches = list(db.scalars(
+        select(Match)
+        .where(Match.kickoff_utc >= clock.start_of_day(now), Match.kickoff_utc < now + timedelta(days=7))
+        .order_by(Match.kickoff_utc, Match.id)
+    ))
+    my_preds = {
+        p.match_id: p
+        for p in db.scalars(
+            select(Prediction).where(Prediction.user_id == user.id, Prediction.match_id.in_([m.id for m in matches]))
+        )
+    }
+
+    # Güne, sonra organizasyona göre grupla: [(gün, [(organizasyon adı, [maçlar])])]
+    today = clock.to_istanbul(now).date()
+    by_day: dict = {}
+    for m in matches:
+        day = clock.to_istanbul(m.kickoff_utc).date()
+        by_day.setdefault(day, {}).setdefault(m.competition, []).append(m)
+    order = list(COMPETITIONS)
+    days = [
+        {
+            "date": day,
+            "label": clock.day_label(day, today),
+            "short": "Bugün" if day == today else clock.DAYS_SHORT[day.weekday()],
+            "text": clock.date_text(day),
+            "groups": [
+                (COMPETITIONS.get(c, c), comps[c])
+                for c in sorted(comps, key=lambda c: order.index(c) if c in order else len(order))
+            ],
+        }
+        for day, comps in by_day.items()
+    ]
+    next_lock = next((m for m in matches if not m.is_locked(now)), None)
+    next_lock_day = clock.day_label(clock.to_istanbul(next_lock.kickoff_utc).date(), today) if next_lock else ""
+    week_points = standings.totals(db, [user.id], *clock.week_bounds(now)).get(user.id, (0, 0, 0))[0]
+    return render(
+        request, "matches.html", user=user, nav="matches", days=days, preds=my_preds,
+        now=now, next_lock=next_lock, next_lock_day=next_lock_day, week_points=week_points, FINISHED=FINISHED,
+    )
+
+
+def parse_goals(value: str) -> int | None:
+    value = value.strip()
+    if not value.isdigit() or int(value) > MAX_GOALS:
+        return None
+    return int(value)
+
+
+@router.post("/matches/{match_id}/predict", dependencies=[Depends(verify_csrf)])
+def predict(
+    match_id: int,
+    home_goals: str = Form(""),
+    away_goals: str = Form(""),
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    match = db.get(Match, match_id)
+    if match is None:
+        raise HTTPException(status_code=404, detail="Maç bulunamadı.")
+    now = clock.now()
+    # Kilit kontrolü sunucuda: sayfadaki form gizlense de istek elle gönderilebilir.
+    if match.is_locked(now):
+        raise HTTPException(status_code=403, detail="Bu maç başladı; tahmin kilitlendi.")
+    home, away = parse_goals(home_goals), parse_goals(away_goals)
+    if home is None or away is None:
+        raise HTTPException(status_code=400, detail=f"Skor 0 ile {MAX_GOALS} arasında bir tam sayı olmalı.")
+
+    pred = db.scalar(select(Prediction).where(Prediction.user_id == user.id, Prediction.match_id == match.id))
+    if pred is None:
+        pred = Prediction(user_id=user.id, match_id=match.id, created_at=now)
+        db.add(pred)
+    pred.home_goals, pred.away_goals, pred.updated_at = home, away, now
+    try:
+        db.commit()
+    except IntegrityError:  # aynı anda iki istek: ikincisi benzersizlik kuralına takılır
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Tahmin aynı anda iki kez gönderildi. Tekrar dene.")
+    return redirect(f"/matches#mac-{match.id}")

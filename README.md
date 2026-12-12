@@ -37,7 +37,10 @@ source .venv/bin/activate
 # 2. Install dependencies
 pip install -r requirements-dev.txt
 
-# 3. Start the development server
+# 3. (Optional) add sample matches; safe to run again, never touches existing data
+python -m app.seed
+
+# 4. Start the development server
 uvicorn app.main:app --reload
 ```
 
@@ -66,7 +69,13 @@ pytest
 
 ```
 app/
-  main.py            # FastAPI app and routes
+  main.py            # FastAPI app setup
+  routes.py          # pages and form handlers
+  models.py          # database tables (SQLAlchemy)
+  scoring.py         # pure scoring function
+  standings.py       # league tables, computed on request
+  clock.py           # "now" and Istanbul time helpers
+  seed.py            # sample matches
   templates/         # Jinja2 HTML templates
 tests/               # pytest tests
 docs/notlar/         # Learning notes for each stage (Turkish)
@@ -77,6 +86,7 @@ docs/notlar/         # Learning notes for each stage (Turkish)
 1. [x] **Skeleton** — FastAPI app, Jinja2 page, health endpoint, tests
 2. [x] **Docker** — containerize the app
 3. [x] **CI** — GitHub Actions: run tests on every push
-4. [ ] **Users, leagues, predictions** — accounts, invite codes, scoring, league table
-5. [ ] **Fixture data** — fetch matches and results from a football data API
-6. [ ] **Deployment + PostgreSQL** — host the app online, move from SQLite to PostgreSQL
+4. [x] **Users and leagues** — accounts, invite codes and links
+5. [x] **Matches, predictions, scoring** — fixture page, prediction lock at kickoff, weekly and overall league tables
+6. [ ] **Fixture data** — fetch matches and results from a football data API
+7. [ ] **Deployment + PostgreSQL** — host the app online, move from SQLite to PostgreSQL

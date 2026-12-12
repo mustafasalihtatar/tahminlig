@@ -1,7 +1,7 @@
 import secrets
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint
+from sqlalchemy import DateTime, ForeignKey, String, TypeDecorator, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -55,3 +55,84 @@ class Membership(Base):
 
     user: Mapped[User] = relationship()
     league: Mapped[League] = relationship(back_populates="memberships")
+
+
+# --- Maçlar ve tahminler -------------------------------------------------------
+
+# Organizasyonlar, sayfada görünme sırasıyla.
+COMPETITIONS = {
+    "SL": "Süper Lig",
+    "PL": "Premier League",
+    "LL": "La Liga",
+    "SA": "Serie A",
+    "BL": "Bundesliga",
+    "L1": "Ligue 1",
+    "UCL": "Şampiyonlar Ligi",
+}
+
+# Maç durumları
+NOT_STARTED, LIVE, FINISHED, POSTPONED, CANCELLED = "NS", "LIVE", "FT", "PST", "CANC"
+STATUSES = (NOT_STARTED, LIVE, FINISHED, POSTPONED, CANCELLED)
+
+
+class UTCDateTime(TypeDecorator):
+    """SQLite saat dilimi bilgisini saklamaz. Yazarken UTC'ye çevirir, okurken UTC olarak işaretler.
+
+    Böylece kodda her zaman saat dilimli (aware) tarihlerle çalışırız.
+    """
+
+    impl = DateTime
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            raise ValueError("Saat dilimi olmayan tarih kaydedilemez.")
+        return value.astimezone(timezone.utc).replace(tzinfo=None)
+
+    def process_result_value(self, value, dialect):
+        return value.replace(tzinfo=timezone.utc) if value is not None else None
+
+
+class Match(Base):
+    __tablename__ = "matches"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    api_id: Mapped[int] = mapped_column(unique=True)  # dış kaynaktaki maç numarası
+    competition: Mapped[str] = mapped_column(String(5))
+    home_team: Mapped[str] = mapped_column(String(50))
+    away_team: Mapped[str] = mapped_column(String(50))
+    kickoff_utc: Mapped[datetime] = mapped_column(UTCDateTime)
+    status: Mapped[str] = mapped_column(String(5), default=NOT_STARTED)
+    home_goals: Mapped[int | None]
+    away_goals: Mapped[int | None]
+
+    def is_locked(self, now: datetime) -> bool:
+        """Tahmin kaydedilemez/değiştirilemez mi? Maç başladıysa ya da durumu NS değilse evet."""
+        return self.status != NOT_STARTED or now >= self.kickoff_utc
+
+    def has_started(self, now: datetime) -> bool:
+        """Başkalarının tahminleri bundan sonra görünür."""
+        return self.status in (LIVE, FINISHED) or now >= self.kickoff_utc
+
+    @property
+    def competition_name(self) -> str:
+        return COMPETITIONS.get(self.competition, self.competition)
+
+
+class Prediction(Base):
+    __tablename__ = "predictions"
+    # Tahmin kullanıcıya bağlıdır (lige değil): her maça bir tahmin, bütün liglerinde sayılır.
+    __table_args__ = (UniqueConstraint("user_id", "match_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    match_id: Mapped[int] = mapped_column(ForeignKey("matches.id"))
+    home_goals: Mapped[int]
+    away_goals: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    user: Mapped[User] = relationship()
+    match: Mapped[Match] = relationship()

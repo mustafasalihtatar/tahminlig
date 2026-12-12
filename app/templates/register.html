@@ -20,7 +20,7 @@
            minlength="8" maxlength="128" required>
     <span class="hint">En az 8 karakter.</span>
   </div>
-  <button type="submit" class="btn btn-primary">Kayıt ol</button>
+  <button type="submit" class="btn btn-primary">{% if league %}Kayıt ol ve lige katıl{% else %}Kayıt ol{% endif %}</button>
   <p class="switch">Zaten hesabın var mı? <a href="/login{% if next %}?next={{ next | urlencode }}{% endif %}">Giriş yap</a></p>
 </form>
 <p class="footnote">E-posta istemiyoruz. Kullanıcı adı ve şifre yeterli.</p>

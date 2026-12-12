@@ -4,7 +4,9 @@ from zlib import crc32
 from fastapi import Request
 from fastapi.templating import Jinja2Templates
 
+from app import clock
 from app.deps import get_csrf_token
+from app.scoring import points
 
 BASE_DIR = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
@@ -21,8 +23,21 @@ def avatar_class(username: str) -> str:
     return f"av-{crc32(username.encode()) % AVATAR_COLOR_COUNT}"
 
 
+def crest_text(team: str) -> str:
+    """Logo yokken armada görünen kısaltma: ilk kelimenin ilk üç harfi."""
+    return team.split()[0][:3].upper()
+
+
+def hhmm(moment) -> str:
+    return clock.to_istanbul(moment).strftime("%H:%M")
+
+
 templates.env.filters["initials"] = initials
 templates.env.filters["avatar_class"] = avatar_class
+templates.env.filters["crest_text"] = crest_text
+templates.env.filters["hhmm"] = hhmm
+templates.env.globals["points"] = points
+templates.env.globals["remaining"] = clock.remaining
 
 
 def render(request: Request, name: str, user=None, status_code: int = 200, **context):
