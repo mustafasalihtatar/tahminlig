@@ -3,7 +3,8 @@ FROM python:3.12-slim
 # Python çıktısı tamponlanmasın, .pyc dosyaları yazılmasın
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    PORT=8000
+    PORT=8000 \
+    DATABASE_URL=sqlite:////data/tahminlig.db
 
 WORKDIR /code
 
@@ -15,7 +16,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY app/ app/
 
 # Root olmayan kullanıcı
-RUN useradd --create-home appuser
+# /data: SQLite dosyası burada durur (appuser yazabilsin diye ona ait)
+RUN useradd --create-home appuser && mkdir /data && chown appuser /data
 USER appuser
 
 EXPOSE 8000

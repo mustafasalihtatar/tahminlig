@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}tahminlig — {{ league.name }} ligine katıl{% endblock %}
+
+{% block hero %}
+<div class="hero-title">
+  <p class="eyebrow">{{ league.owner.username }} seni davet etti</p>
+  <h1 class="page-title">{{ league.name }}</h1>
+</div>
+{% endblock %}
+
+{% block content %}
+<form method="post" action="/join/{{ league.invite_code }}" class="card form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <p>Bu lige katılmak istiyor musun?</p>
+  <button type="submit" class="btn btn-primary">Lige katıl</button>
+  <a class="back" href="/">Vazgeç</a>
+</form>
+{% endblock %}

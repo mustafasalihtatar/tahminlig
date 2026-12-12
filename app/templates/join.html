@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "_components.html" import join_form %}
+{% block title %}tahminlig — Lige katıl{% endblock %}
+
+{% block hero %}
+<div class="hero-title"><h1 class="page-title">Lige katıl</h1></div>
+{% endblock %}
+
+{% block content %}
+<div class="stack">
+  {{ join_form(csrf_token, code, error) }}
+  <a class="back" href="/">← Liglerim</a>
+</div>
+{% endblock %}

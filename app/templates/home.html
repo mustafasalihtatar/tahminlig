@@ -1,0 +1,15 @@
+{% extends "auth.html" %}
+{% block title %}tahminlig — Arkadaşlarınla skor tahmin ligi{% endblock %}
+
+{% block content %}
+<div class="auth-form">
+  <h1 class="form-title">Nasıl çalışır?</h1>
+  <ul class="steps">
+    <li><b>Lig kur</b> ya da bir davet koduyla arkadaşlarının ligine katıl.</li>
+    <li><b>Skoru tahmin et.</b> Tam skor 3, averaj 2, doğru sonuç 1 puan.</li>
+    <li><b>Sıralamada yüksel.</b> Para yok, sadece övünme hakkı var.</li>
+  </ul>
+  <a class="btn btn-primary" href="/register">Kayıt ol</a>
+  <a class="btn btn-outline" href="/login">Giriş yap</a>
+</div>
+{% endblock %}
