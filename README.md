@@ -33,7 +33,7 @@ python -m venv .venv
 source .venv/bin/activate
 
 # 2. Install dependencies
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 
 # 3. Start the development server
 uvicorn app.main:app --reload
@@ -41,6 +41,18 @@ uvicorn app.main:app --reload
 
 Then open <http://127.0.0.1:8000> in your browser.
 Health check: <http://127.0.0.1:8000/health> returns `{"status": "ok"}`.
+
+## Running with Docker
+
+```bash
+docker build -t tahminlig .
+docker run --rm -p 8000:8000 tahminlig
+# custom port
+docker run --rm -e PORT=9000 -p 9000:9000 tahminlig
+```
+
+Then open <http://127.0.0.1:8000>. The image has a `HEALTHCHECK` that calls `/health`;
+see its status with `docker ps`.
 
 ## Running tests
 
@@ -61,7 +73,7 @@ docs/notlar/         # Learning notes for each stage (Turkish)
 ## Roadmap
 
 1. [x] **Skeleton** — FastAPI app, Jinja2 page, health endpoint, tests
-2. [ ] **Docker** — containerize the app
+2. [x] **Docker** — containerize the app
 3. [ ] **CI** — GitHub Actions: run tests on every push
 4. [ ] **Users, leagues, predictions** — accounts, invite codes, scoring, league table
 5. [ ] **Fixture data** — fetch matches and results from a football data API

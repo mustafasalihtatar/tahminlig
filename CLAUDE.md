@@ -13,10 +13,12 @@ anlayıp anlatabileceği bir proje.
 - Python + FastAPI, sayfalar Jinja2 şablonlarıyla aynı uygulamadan. React/Node yok.
 - Veritabanı: SQLite. PostgreSQL ileride ayrı bir aşama.
 - Testler: pytest.
-- Bağımlılıklar `requirements.txt` içinde sabit sürümlerle tutulur.
+- Bağımlılıklar sabit sürümlerle tutulur: `requirements.txt` (uygulamanın çalışması
+  için) ve `requirements-dev.txt` (geliştirme/test için, `-r requirements.txt` içerir).
 
 ## Komutlar
 
+- Kurulum: `pip install -r requirements-dev.txt`
 - Sunucu: `uvicorn app.main:app --reload`
 - Testler: `pytest`
 
@@ -30,9 +32,9 @@ anlayıp anlatabileceği bir proje.
    - neden yapıldı,
    - hangi kavramlar geçti (ör. venv, uç nokta, test) ve kısa açıklamaları,
    - mülakatta sorulabilecek 3 soru ve kısa cevapları.
-3. **Dockerfile ve GitHub Actions dosyalarını kullanıcı kendisi yazar.** Sen adım
-   adım yol göster, açıkla, yazdığını kontrol et ve hatalarını söyle. Kullanıcı
-   açıkça istemedikçe bu dosyaları onun yerine yazma.
+
+   Notlar en fazla bir sayfa olsun.
+3. **Dockerfile ve GitHub Actions dosyalarını da sen yazarsın;** kullanıcı sonucu kontrol eder.
 4. **Gizli bilgiler:** Anahtar, şifre ve token hiçbir zaman koda, loga ya da depoya
    girmez. Yerelde `.env` (gitignore'da), CI'da GitHub Secrets kullanılır.
    `.env.example` yalnızca değişken adlarını ve sahte örnek değerleri içerir.
