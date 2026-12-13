@@ -60,6 +60,6 @@ def favicon():
     return RedirectResponse("/static/favicon.svg", status_code=301)
 
 
-@app.get("/health")
+@app.api_route("/health", methods=["GET", "HEAD"])  # UptimeRobot HEAD atar
 def health():
     return {"status": "ok"}

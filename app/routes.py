@@ -96,7 +96,7 @@ def after_login(db: Session, user: User, next: str) -> RedirectResponse:
 # --- Ana sayfa ---------------------------------------------------------------
 
 
-@router.get("/")
+@router.api_route("/", methods=["GET", "HEAD"])  # UptimeRobot HEAD atar
 def home(request: Request, user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
     if user is None:
         return render(request, "home.html")
