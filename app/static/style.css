@@ -429,6 +429,26 @@ body { padding-bottom: 64px; }
   font-size: 24px;
 }
 .goal-input.is-saved { border: 1.5px solid var(--accent); }
+/* Artı/eksi butonları: sadece JS açıksa görünür (hidden'ı app.js kaldırır). */
+.stepper { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.step-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-min);
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  background: var(--input-bg);
+  color: var(--text);
+  cursor: pointer;
+}
+.step-btn[hidden] { display: none; }
+.step-btn:active { background: var(--line-strong); }
+.match.is-dirty .goal-input { border-color: var(--warning); }
+.match.is-dirty .match-foot .btn { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.match.is-dirty .match-foot [data-status] { color: var(--warning); font-weight: 500; }
 .match-mid { display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .mid-main { display: flex; align-items: center; gap: 5px; font-family: var(--font-display); font-weight: 600; font-size: 18px; }
 .mid-main.is-muted { color: var(--text-muted); }

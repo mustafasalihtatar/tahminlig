@@ -160,6 +160,16 @@ def test_matches_page_shows_my_prediction_and_points(client, session_factory, no
     assert 'value="3"' in page  # kayıtlı tahmin formda
 
 
+def test_matches_page_has_stepper_buttons_and_script(client, session_factory, now):
+    register(client)
+    add_match(session_factory, NOW + timedelta(hours=2))
+    page = client.get("/matches").text
+    assert 'aria-label="Galatasaray golünü artır"' in page
+    assert 'aria-label="Fenerbahçe golünü azalt"' in page
+    assert '<script src="/static/app.js"' in page
+    assert client.get("/static/app.js").status_code == 200
+
+
 # --- Sıralama ------------------------------------------------------------------
 
 
