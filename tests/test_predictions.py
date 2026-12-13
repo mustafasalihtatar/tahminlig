@@ -170,6 +170,104 @@ def test_matches_page_has_stepper_buttons_and_script(client, session_factory, no
     assert client.get("/static/app.js").status_code == 200
 
 
+# --- Toplu kaydetme ------------------------------------------------------------
+
+
+def predict_many(client, fields, token=None):
+    token = token or csrf_from(client, "/matches")
+    return client.post("/matches/predict", data={**fields, "csrf_token": token})
+
+
+def test_bulk_save_saves_many_matches_at_once(client, session_factory, now):
+    register(client)
+    a = add_match(session_factory, NOW + timedelta(hours=1))
+    b = add_match(session_factory, NOW + timedelta(hours=2))
+    c = add_match(session_factory, NOW + timedelta(hours=3))
+    response = predict_many(client, {f"home_{a}": "2", f"away_{a}": "1", f"home_{b}": "0", f"away_{b}": "0",
+                                     f"home_{c}": "3", f"away_{c}": "3"})
+    assert response.status_code == 303 and response.headers["location"] == "/matches"
+    assert sorted(saved(session_factory)) == [(0, 0), (2, 1), (3, 3)]
+
+    # Tekrar gönderince aynı satırlar güncellenir, yenisi açılmaz.
+    predict_many(client, {f"home_{a}": "5", f"away_{a}": "4"})
+    assert sorted(saved(session_factory)) == [(0, 0), (3, 3), (5, 4)]
+
+
+def test_bulk_save_summary_is_shown_once(client, session_factory, now):
+    register(client)
+    a = add_match(session_factory, NOW + timedelta(hours=1))
+    b = add_match(session_factory, NOW + timedelta(hours=2))
+    started = add_match(session_factory, NOW - timedelta(minutes=5))
+    predict_many(client, {f"home_{a}": "1", f"away_{a}": "0", f"home_{b}": "2",
+                          f"home_{started}": "1", f"away_{started}": "1"})
+    page = client.get("/matches").text
+    assert "1 tahmin kaydedildi" in page
+    assert "1 maç başladığı için kaydedilmedi" in page
+    assert "1 maçta skor eksik veya hatalı" in page
+    assert "tahmin kaydedildi" not in client.get("/matches").text  # ikinci açılışta yok
+
+
+def test_bulk_save_skips_locked_matches(client, session_factory, now):
+    register(client)
+    open_match = add_match(session_factory, NOW + timedelta(minutes=10))
+    started = add_match(session_factory, NOW - timedelta(minutes=1))
+    live = add_match(session_factory, NOW + timedelta(hours=1), status="LIVE")
+    fields = {f"home_{m}": "1" for m in (open_match, started, live)}
+    fields.update({f"away_{m}": "0" for m in (open_match, started, live)})
+    token = csrf_from(client, "/matches")
+    assert predict_many(client, fields, token).status_code == 303
+    assert saved(session_factory) == [(1, 0)]  # yalnızca açık maç
+
+    # Saati kilide doğru ilerlet: o maç da kilitlenir, kayıtlı tahmin değişmez.
+    now.set(NOW + timedelta(minutes=10))
+    predict_many(client, {f"home_{open_match}": "9", f"away_{open_match}": "9"}, token)
+    assert saved(session_factory) == [(1, 0)]
+
+
+def test_bulk_save_skips_half_filled_and_saves_the_rest(client, session_factory, now):
+    register(client)
+    good = add_match(session_factory, NOW + timedelta(hours=1))
+    half = add_match(session_factory, NOW + timedelta(hours=2))
+    bad = add_match(session_factory, NOW + timedelta(hours=3))
+    predict_many(client, {f"home_{good}": "2", f"away_{good}": "2", f"home_{half}": "1", f"away_{half}": "",
+                          f"home_{bad}": "21", f"away_{bad}": "1"})
+    assert saved(session_factory) == [(2, 2)]
+
+
+def test_bulk_save_empty_boxes_keep_existing_prediction(client, session_factory, now):
+    register(client)
+    m = add_match(session_factory, NOW + timedelta(hours=1))
+    add_prediction(session_factory, "ali", m, 3, 1)
+    assert predict_many(client, {f"home_{m}": "", f"away_{m}": ""}).status_code == 303
+    assert saved(session_factory) == [(3, 1)]
+
+
+def test_bulk_save_requires_csrf(client, session_factory, now):
+    register(client)
+    m = add_match(session_factory, NOW + timedelta(hours=1))
+    response = client.post("/matches/predict", data={f"home_{m}": "1", f"away_{m}": "1"})
+    assert response.status_code == 403
+    response = client.post("/matches/predict", data={f"home_{m}": "1", f"away_{m}": "1", "csrf_token": "yanlis"})
+    assert response.status_code == 403
+    assert saved(session_factory) == []
+
+
+def test_bulk_save_requires_login(client, session_factory, now):
+    m = add_match(session_factory, NOW + timedelta(hours=1))
+    response = client.post("/matches/predict", data={f"home_{m}": "1", f"away_{m}": "1"})
+    assert response.status_code in (303, 403)
+    assert saved(session_factory) == []
+
+
+def test_matches_page_uses_one_form_with_save_bar(client, session_factory, now):
+    register(client)
+    m = add_match(session_factory, NOW + timedelta(hours=1))
+    page = client.get("/matches").text
+    assert page.count("<form") == 2  # toplu form + alt menüdeki çıkış formu
+    assert f'name="home_{m}"' in page and f'name="away_{m}"' in page
+    assert "Tümünü kaydet" in page
+
+
 # --- Sıralama ------------------------------------------------------------------
 
 

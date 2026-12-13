@@ -364,13 +364,32 @@ def matches_page(request: Request, user: User = Depends(current_user), db: Sessi
         }
         for day, comps in by_day.items()
     ]
+    summary = summary_messages(request.session.pop("save_summary", None))
+    has_open = any(not m.is_locked(now) for m in matches)
     next_lock = next((m for m in matches if not m.is_locked(now)), None)
     next_lock_day = clock.day_label(clock.to_istanbul(next_lock.kickoff_utc).date(), today) if next_lock else ""
     week_points = standings.totals(db, [user.id], *clock.week_bounds(now)).get(user.id, (0, 0, 0))[0]
     return render(
         request, "matches.html", user=user, nav="matches", days=days, preds=my_preds,
         now=now, next_lock=next_lock, next_lock_day=next_lock_day, week_points=week_points, FINISHED=FINISHED,
+        summary=summary, has_open=has_open,
     )
+
+
+def summary_messages(summary: dict | None) -> list[tuple[str, str]]:
+    """Toplu kaydetmeden sonra bir kereliğine gösterilen özet: [(tür, metin)]."""
+    if not summary:
+        return []
+    messages = []
+    if summary["saved"]:
+        messages.append(("ok", f"{summary['saved']} tahmin kaydedildi"))
+    elif not summary["locked"] and not summary["invalid"]:
+        messages.append(("ok", "Kaydedilecek yeni bir değişiklik yoktu"))
+    if summary["locked"]:
+        messages.append(("warn", f"{summary['locked']} maç başladığı için kaydedilmedi"))
+    if summary["invalid"]:
+        messages.append(("warn", f"{summary['invalid']} maçta skor eksik veya hatalı"))
+    return messages
 
 
 def parse_goals(value: str) -> int | None:
@@ -411,3 +430,49 @@ def predict(
         db.rollback()
         raise HTTPException(status_code=409, detail="Tahmin aynı anda iki kez gönderildi. Tekrar dene.")
     return redirect(f"/matches#mac-{match.id}")
+
+
+@router.post("/matches/predict", dependencies=[Depends(verify_csrf)])
+async def predict_many(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Fikstürdeki tüm kutuları tek istekte kaydeder (alan adları home_<maç id>, away_<maç id>).
+
+    Her maç ayrı değerlendirilir; hatalı ya da kilitli maçlar diğerlerinin kaydını engellemez.
+    """
+    form = await request.form()
+    ids = {int(k.split("_", 1)[1]) for k in form if re.fullmatch(r"(home|away)_[0-9]{1,9}", k)}
+    now = clock.now()
+    matches = {m.id: m for m in db.scalars(select(Match).where(Match.id.in_(ids)))} if ids else {}
+    existing = {
+        p.match_id: p
+        for p in db.scalars(select(Prediction).where(Prediction.user_id == user.id, Prediction.match_id.in_(ids)))
+    } if ids else {}
+
+    saved = locked = invalid = 0
+    for match_id in sorted(ids & matches.keys()):
+        match = matches[match_id]
+        raw_home = str(form.get(f"home_{match_id}", "")).strip()
+        raw_away = str(form.get(f"away_{match_id}", "")).strip()
+        if not raw_home and not raw_away:
+            continue  # ikisi de boş: maça dokunma, var olan tahmin silinmez
+        if match.is_locked(now):
+            locked += 1
+            continue
+        home, away = parse_goals(raw_home), parse_goals(raw_away)
+        if home is None or away is None:  # biri boş ya da geçersiz
+            invalid += 1
+            continue
+        pred = existing.get(match_id)
+        if pred is None:
+            db.add(Prediction(user_id=user.id, match_id=match_id, home_goals=home, away_goals=away, created_at=now))
+        elif (pred.home_goals, pred.away_goals) != (home, away):
+            pred.home_goals, pred.away_goals, pred.updated_at = home, away, now
+        else:
+            continue  # değişmemiş
+        saved += 1
+    try:
+        db.commit()
+    except IntegrityError:  # aynı anda iki toplu istek
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Tahminler aynı anda iki kez gönderildi. Tekrar dene.")
+    request.session["save_summary"] = {"saved": saved, "locked": locked, "invalid": invalid}
+    return redirect("/matches")

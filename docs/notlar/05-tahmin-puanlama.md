@@ -28,3 +28,12 @@ Uygulamanın asıl işi bu: tahmin et, puan al, arkadaşlarınla yarış. Puanla
 1. **Tarihleri neden UTC saklıyorsun?** UTC tek ve kaymayan bir referanstır. Yerel saat (yaz saati, farklı sunucu ayarları) karışıklık çıkarır. Sadece gösterirken kullanıcının saat dilimine çeviririm.
 2. **Puanları neden veritabanında saklamıyorsun?** Hesaplanabilen veriyi saklarsam, skor düzelince onu da güncellemeyi unutabilirim. Hesaplamak tek doğru kaynak bırakır. Yavaşlarsa önbellek eklerim.
 3. **Zamana bağlı kodu nasıl test ettin?** "Şimdi"yi tek bir fonksiyondan aldım ve testte onu sabit bir zamana döndüren bir fonksiyonla değiştirdim. Böylece kilitten 1 dakika önce ve sonrasını beklemeden test ettim.
+
+## Toplu kaydetme
+
+Fikstürdeki bütün kilitsiz maçlar tek formda; kutular `home_<maç id>` / `away_<maç id>` adını taşır ve ekranın altındaki "Tümünü kaydet" çubuğu `POST /matches/predict` ister.
+
+- **Kural:** Her maç ayrı değerlendirilir. İki kutu doluysa kaydedilir ya da güncellenir; ikisi de boşsa maça dokunulmaz (var olan tahmin silinmez); biri boşsa ya da skor geçersizse o maç atlanır; kilitli maç sunucuda atlanır. Hatalı bir maç diğerlerini engellemez.
+- **Tek seferlik mesaj (flash):** Sonuç sayıları oturuma yazılır, `/matches` bir kez gösterip siler. Yenileyince mesaj tekrar çıkmaz.
+- **JavaScript:** `app.js` değişen kutuları sayar (`input.defaultValue` ile karşılaştırarak), çubuğu günceller ve kaydetmeden çıkarken tarayıcı uyarısı (`beforeunload`) gösterir. JS kapalıysa buton hep görünür ve form yine çalışır. Güvenlik yine sunucudadır.
+- **Mülakat sorusu — Tek formda biri hatalıysa neden hepsini reddetmedin?** Kullanıcı 10 tahmin girip biri eksik diye hepsini kaybetmesin; geçerli olanı kaydedip hatalıyı özette bildirmek daha az can sıkıcı. Bedeli: sonucu açıkça göstermek gerekir, bu yüzden özet mesajı var.

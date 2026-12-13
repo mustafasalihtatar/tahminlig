@@ -7,7 +7,7 @@
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
   </button>
   <input class="goal-input{% if pred_value is not none %} is-saved{% endif %}" name="{{ name }}" type="text" inputmode="numeric"
-         pattern="[0-9]*" maxlength="2" required aria-label="{{ team }} gol tahmini"
+         pattern="[0-9]*" maxlength="2" aria-label="{{ team }} gol tahmini"
          value="{{ pred_value if pred_value is not none else '' }}" placeholder="–">
   <button type="button" class="step-btn" data-step="-1" hidden aria-label="{{ team }} golünü azalt">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"></path></svg>
@@ -38,6 +38,11 @@
 {% endblock %}
 
 {% block content %}
+{% for kind, text in summary %}
+<p class="notice notice-{{ kind }}" role="status">{{ text }}</p>
+{% endfor %}
+<form method="post" action="/matches/predict" id="predict-form" class="predict-form{% if has_open %} has-savebar{% endif %}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 {% for day in days %}
 <section id="gun-{{ day.date.isoformat() }}" class="day">
   <h2 class="day-title">{{ day.label }} <span>{{ day.text }}</span></h2>
@@ -51,16 +56,12 @@
     {% set pred = preds.get(m.id) %}
     {% set locked = m.is_locked(now) %}
     <article class="card match" id="mac-{{ m.id }}"{% if not locked %} data-predict{% endif %}>
-      {% if not locked %}
-      <form method="post" action="/matches/{{ m.id }}/predict">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      {% endif %}
         <div class="match-grid">
           <div class="team">{{ crest(m.home_team, m.home_logo) }}<span>{{ m.home_team }}</span></div>
           {% if locked %}
           <div class="score">{{ m.home_goals if m.home_goals is not none else "–" }}</div>
           {% else %}
-          {{ goal_field('home_goals', m.home_team, pred.home_goals if pred else none) }}
+          {{ goal_field('home_' ~ m.id, m.home_team, pred.home_goals if pred else none) }}
           {% endif %}
           <div class="match-mid">
             {% if m.status == "LIVE" %}
@@ -80,7 +81,7 @@
           {% if locked %}
           <div class="score">{{ m.away_goals if m.away_goals is not none else "–" }}</div>
           {% else %}
-          {{ goal_field('away_goals', m.away_team, pred.away_goals if pred else none) }}
+          {{ goal_field('away_' ~ m.id, m.away_team, pred.away_goals if pred else none) }}
           {% endif %}
           <div class="team">{{ crest(m.away_team, m.away_logo) }}<span>{{ m.away_team }}</span></div>
         </div>
@@ -89,10 +90,8 @@
           {% if not locked %}
             {% if pred %}
             <span class="saved" data-status><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L19 7"></path></svg>Kaydedildi · {{ remaining(m.kickoff_utc, now) }} sonra kilit</span>
-            <button type="submit" class="btn btn-outline btn-small">Güncelle</button>
             {% else %}
             <span class="missing" data-status>Tahmin yok · {{ remaining(m.kickoff_utc, now) }} kaldı</span>
-            <button type="submit" class="btn btn-primary btn-small">Kaydet</button>
             {% endif %}
           {% elif m.status == FINISHED and pred and m.home_goals is not none %}
             <span>Tahminin <b>{{ pred.home_goals }} – {{ pred.away_goals }}</b></span>
@@ -103,7 +102,6 @@
             <span class="locked">{{ lock_icon() }}Tahmin yok · kilitli</span>
           {% endif %}
         </div>
-      {% if not locked %}</form>{% endif %}
     </article>
     {% endfor %}
   </div>
@@ -112,6 +110,15 @@
 {% else %}
 <p class="empty">Önümüzdeki 7 günde maç yok.</p>
 {% endfor %}
+{% if has_open %}
+<div class="save-bar" data-savebar>
+  <div class="wrap save-bar-inner">
+    <span class="save-count" data-count aria-live="polite">Girdiğin tahminler kaydedilir</span>
+    <button type="submit" class="btn btn-primary btn-small">Tümünü kaydet</button>
+  </div>
+</div>
+{% endif %}
+</form>
 {% endblock %}
 
 {% block footer %}<script src="/static/app.js" defer></script>{% endblock %}
