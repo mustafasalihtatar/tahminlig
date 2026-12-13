@@ -1,4 +1,4 @@
-"""Veri çekme testleri. Ağa çıkılmaz: httpx.MockTransport sahte yanıtları tests/fixtures'tan verir."""
+"""Veri çekme testleri (api_football sağlayıcısı ve ortak upsert/kota). Ağa çıkılmaz: httpx.MockTransport sahte yanıtları tests/fixtures'tan verir."""
 
 import copy
 import json
@@ -9,12 +9,14 @@ import httpx
 import pytest
 from sqlalchemy import func, select
 
-from app import clock, config, football_api
+from app import clock, config
 from app.admin import get_football_client
 from app.main import app
 from app.models import ApiUsage, Match, Prediction, User
+from app.providers import ProviderError, api_football
+from app.providers.api_football import STATUS_MAP
 from app.seed import SAMPLE_COUNT, clear, seed
-from app.sync import DAILY_LIMIT, STATUS_MAP, dates_for, sync
+from app.sync import DAILY_LIMIT, dates_for, sync
 from tests.conftest import register
 
 NOW = datetime(2026, 12, 12, 16, 0, tzinfo=timezone.utc)  # Cumartesi 19:00 İstanbul
@@ -37,7 +39,7 @@ class FakeAPI:
         return httpx.Response(200, json=body, headers={"x-ratelimit-requests-remaining": "42"})
 
     def client(self) -> httpx.Client:
-        return football_api.make_client("test-anahtari", transport=httpx.MockTransport(self.handler))
+        return api_football.make_client("test-anahtari", transport=httpx.MockTransport(self.handler))
 
     def fixture(self, api_id: int) -> dict:
         return next(f for f in self.data["response"] if f["fixture"]["id"] == api_id)
@@ -50,7 +52,7 @@ def api():
 
 def run_sync(session_factory, api, mode="recent", now=NOW):
     with session_factory() as db, api.client() as client:
-        return sync(db, client, mode, now)
+        return sync(db, client, mode, now, provider=api_football)
 
 
 def matches_by_api_id(session_factory) -> dict[int, Match]:
@@ -149,7 +151,7 @@ def test_unknown_status_is_skipped(session_factory, api):
 
 def test_api_error_message_raises(session_factory, api):
     api.data["errors"] = {"token": "Error/Missing application key"}
-    with pytest.raises(football_api.FootballAPIError):
+    with pytest.raises(ProviderError):
         run_sync(session_factory, api)
 
 
@@ -183,6 +185,7 @@ def test_quota_stops_sync(session_factory, api):
 @pytest.fixture
 def admin_client(client, api, monkeypatch):
     monkeypatch.setattr(config, "SYNC_TOKEN", "dogru-token")
+    monkeypatch.setattr(config, "DATA_PROVIDER", "api_football")
     monkeypatch.setattr(config, "FOOTBALL_API_KEY", "test-anahtari")
     monkeypatch.setattr(clock, "now", lambda: NOW)
 

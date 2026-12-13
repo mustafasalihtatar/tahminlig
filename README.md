@@ -76,15 +76,18 @@ Health check: <http://127.0.0.1:8000/health> returns `{"status": "ok"}`.
 
 ## Fetching real fixtures
 
-Matches and results come from [API-Football](https://www.api-football.com/).
-Set `FOOTBALL_API_KEY` in the environment (see `.env.example`), then:
+Matches and results come from a data provider chosen by `DATA_PROVIDER`:
+[API-Football](https://www.api-football.com/) (`api_football`, default, key in
+`FOOTBALL_API_KEY`) or [football-data.org](https://www.football-data.org/)
+(`football_data`, key in `FOOTBALL_DATA_KEY`; no Süper Lig). See `.env.example`, then:
 
 ```bash
-python -m app.sync full    # yesterday .. 7 days ahead (9 requests)
-python -m app.sync recent  # yesterday and today (2 requests)
+python -m app.sync full    # yesterday .. 7 days ahead
+python -m app.sync recent  # yesterday and today
 ```
 
-At most 80 requests per day are made (the free plan allows 100). In production the
+API-Football makes one request per day (9 / 2); football-data fetches the whole range in
+one request. At most 80 requests per day are made (API-Football's free plan allows 100). In production the
 `Veri çekme` workflow calls `POST /admin/sync?mode=full|recent` on a schedule, with
 `Authorization: Bearer <SYNC_TOKEN>`. It is skipped until the repository variable
 `SYNC_ENABLED` is `true`; it needs the `APP_URL` and `SYNC_TOKEN` secrets.
@@ -124,7 +127,9 @@ DATABASE_URL=postgresql://test:test@localhost:5432/tahminlig_test pytest
 | `ENV`              | `production` makes `SECRET_KEY`, `SYNC_TOKEN` and `DATABASE_URL` mandatory and sends the session cookie over HTTPS only |
 | `SECRET_KEY`       | signs session cookies |
 | `SYNC_TOKEN`       | protects `POST /admin/sync` |
+| `DATA_PROVIDER`    | `api_football` (default) or `football_data` |
 | `FOOTBALL_API_KEY` | API-Football key |
+| `FOOTBALL_DATA_KEY`| football-data.org key |
 
 See `.env.example`. Deployment steps and background: [docs/notlar/07-yayin.md](docs/notlar/07-yayin.md).
 
@@ -140,7 +145,7 @@ app/
   main.py            # FastAPI app setup
   routes.py          # pages and form handlers
   admin.py           # token-protected POST /admin/sync
-  football_api.py    # API-Football HTTP client
+  providers/         # data providers: api_football.py, football_data.py
   sync.py            # fetch fixtures/results and upsert them
   models.py          # database tables (SQLAlchemy)
   scoring.py         # pure scoring function

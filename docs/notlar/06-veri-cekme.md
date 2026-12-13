@@ -2,12 +2,20 @@
 
 ## Ne yapıldı?
 
-- `app/football_api.py`: API-Football'a istek atan küçük istemci (httpx, 10 sn zaman aşımı). Her yanıtta kalan günlük kotayı loglar. Anahtar sadece `x-apisports-key` başlığında gider.
+- `app/providers/api_football.py`: API-Football'a istek atan küçük istemci (httpx, 10 sn zaman aşımı). Her yanıtta kalan günlük kotayı loglar. Anahtar sadece `x-apisports-key` başlığında gider.
 - `app/sync.py`: `python -m app.sync full|recent`. `full` dünden 7 gün sonrasına (9 istek), `recent` dün ve bugün (2 istek). Her tarih için bir istek; gelen yüzlerce maçtan sadece bizim 7 lig süzülür, API durumları bizimkilere (`NS`, `LIVE`, `FT`, `PST`, `CANC`) çevrilir. Skor olarak 90 dakika sonucu (`score.fulltime`) alınır; canlı maçta o boş olduğu için anlık skor (`goals`). Takım logoları ve canlı maçın dakikası da saklanır.
 - Günlük istek sayacı `api_usage` tablosunda. 80'i geçecekse çekme durur.
 - `POST /admin/sync?mode=full|recent`: aynı işi HTTP ile tetikler, `Authorization: Bearer <SYNC_TOKEN>` ister.
 - `.github/workflows/sync.yml`: her gün 03:00 UTC `full`, 12:00-22:00 UTC arası 2 saatte bir `recent`, ayrıca elle tetikleme. `vars.SYNC_ENABLED` `true` olana kadar çalışmaz.
 - `python -m app.seed --clear`: örnek maçları (ve tahminlerini) siler, gerçek maçlara dokunmaz.
+
+## Sağlayıcı soyutlaması (sonradan eklendi)
+
+API-Football hesabı askıya alınınca geçici ikinci kaynak olarak football-data.org eklendi. `app/sync.py` artık doğrudan API-Football'u bilmiyor; `app/providers/` altındaki her modül aynı fonksiyonları sunuyor: `make_client`, `batches` (tarihleri isteklere böler) ve `fetch` (bir isteği atar, maçları ortak `MatchData` biçimine çevirir). Hangisinin kullanılacağını `DATA_PROVIDER` seçer (`api_football` varsayılan, `football_data`). Upsert ve kota sayacı ortak kaldı.
+
+- football-data aralığı tek istekte verir (`dateFrom`/`dateTo`; `dateTo` dışlayıcı olduğu için son gün +1). Dakikada 10 istek sınırı var; bir çekme 1 istek attığı için sınıra uyar, aşılırsa 429 hata olarak raporlanır.
+- İki kaynağın maç numaraları çakışabilir. Şemayı değiştirmemek için football-data numaralarına 1.000.000.000 eklenir (`ID_OFFSET`).
+- Süper Lig bu kaynakta yok; durum adları ve organizasyon kodları (`PD`→`LL`, `BL1`→`BL`, `FL1`→`L1`, `CL`→`UCL`) eşlenir.
 
 ## Neden?
 
@@ -25,5 +33,5 @@ Maçları elle girmek sürdürülemez. Veri otomatik ve düzenli gelmeli, skorla
 ## Mülakat soruları
 
 1. **Zamanlanmış iş aynı anda ya da iki kez çalışırsa ne olur?** Upsert `api_id`'ye göre yapıldığı için ikinci çalıştırma kopya eklemez, sadece aynı değerleri tekrar yazar. Tek bedeli kotadan fazladan istek; onu da sayaç sınırlar.
-2. **Neden API'yi uygulamanın içinden değil de GitHub Actions'tan tetikliyorsun?** Ücretsiz sunucu boştayken uyuyor; uygulama içinde zamanlayıcı çalışmaz. Dışarıdan gelen istek hem uyandırır hem işi başlatır. Bu yüzden zaman aşımı 120 saniye ve 2 deneme.
+2. **Veri kaynağını değiştirmek ne kadar kod gerektirdi?** Yalnızca yeni bir sağlayıcı modülü (istek + eşleme) ve testleri. Upsert, kota, `/admin/sync` ve sayfalar ortak `MatchData` biçimini gördüğü için dokunulmadı; seçim bir ortam değişkeniyle yapılıyor.
 3. **Harici servise bağlı kodu nasıl test ettin?** HTTP katmanını taklit ettim: `MockTransport` sabit bir örnek yanıt döndü. Böylece testler ağsız, hızlı ve her seferinde aynı sonucu veriyor; kota, hata mesajı ve durum eşlemesi gibi durumları da istediğim gibi kurabildim.

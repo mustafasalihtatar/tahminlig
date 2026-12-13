@@ -9,8 +9,9 @@ from fastapi import APIRouter, Depends, Header
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from app import config, football_api
+from app import config, providers
 from app.db import get_db
+from app.providers import ProviderError
 from app.sync import MODES, sync
 
 router = APIRouter()
@@ -19,7 +20,8 @@ log = logging.getLogger(__name__)
 
 def get_football_client() -> Iterator[httpx.Client]:
     """Testlerde bu bağımlılık sahte (MockTransport) bir istemciyle değiştirilir."""
-    with football_api.make_client(config.FOOTBALL_API_KEY) as client:
+    provider = providers.get()
+    with provider.make_client(provider.api_key()) as client:
         yield client
 
 
@@ -47,11 +49,12 @@ def admin_sync(
         return error(401, "Yetkisiz.", **{"WWW-Authenticate": "Bearer"})
     if mode not in MODES:
         return error(400, "mode full ya da recent olmalı.")
-    if not config.FOOTBALL_API_KEY:
-        return error(503, "FOOTBALL_API_KEY tanımlı değil.")
+    provider = providers.get()
+    if not provider.api_key():
+        return error(503, f"{provider.KEY_ENV} tanımlı değil.")
     try:
-        result = sync(db, client, mode)
-    except (httpx.HTTPError, football_api.FootballAPIError) as exc:
+        result = sync(db, client, mode, provider=provider)
+    except (httpx.HTTPError, ProviderError) as exc:
         log.error("Senkronizasyon başarısız: %s", exc)
         return error(502, "Dış API'den veri alınamadı.")
     return {"mode": mode, **vars(result)}

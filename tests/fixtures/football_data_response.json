@@ -1,0 +1,63 @@
+{
+  "filters": {"dateFrom": "2026-12-11", "dateTo": "2026-12-13", "permission": "TIER_ONE"},
+  "resultSet": {"count": 8, "competitions": "PL,PD,CL,SA,BL1,FL1,DED", "first": "2026-12-11", "last": "2026-12-12", "played": 2},
+  "matches": [
+    {
+      "competition": {"id": 2021, "name": "Premier League", "code": "PL", "type": "LEAGUE"},
+      "id": 1002, "utcDate": "2026-12-12T17:30:00Z", "status": "TIMED", "matchday": 16,
+      "homeTeam": {"id": 57, "name": "Arsenal FC", "shortName": "Arsenal", "tla": "ARS", "crest": "https://crests.football-data.org/57.png"},
+      "awayTeam": {"id": 61, "name": "Chelsea FC", "shortName": "Chelsea", "tla": "CHE", "crest": "https://crests.football-data.org/61.png"},
+      "score": {"winner": null, "duration": "REGULAR", "fullTime": {"home": null, "away": null}, "halfTime": {"home": null, "away": null}}
+    },
+    {
+      "competition": {"id": 2014, "name": "Primera Division", "code": "PD", "type": "LEAGUE"},
+      "id": 2002, "utcDate": "2026-12-12T15:00:00Z", "status": "IN_PLAY", "minute": 55, "matchday": 16,
+      "homeTeam": {"id": 81, "name": "FC Barcelona", "shortName": "Barça", "tla": "FCB", "crest": "https://crests.football-data.org/81.png"},
+      "awayTeam": {"id": 95, "name": "Valencia CF", "shortName": "Valencia", "tla": "VAL", "crest": "https://crests.football-data.org/95.png"},
+      "score": {"winner": null, "duration": "REGULAR", "fullTime": {"home": 1, "away": 0}, "halfTime": {"home": 1, "away": 0}}
+    },
+    {
+      "competition": {"id": 2001, "name": "UEFA Champions League", "code": "CL", "type": "CUP"},
+      "id": 2003, "utcDate": "2026-12-11T20:00:00Z", "status": "FINISHED", "matchday": null,
+      "homeTeam": {"id": 5, "name": "FC Bayern München", "shortName": "Bayern", "tla": "FCB", "crest": "https://crests.football-data.org/5.png"},
+      "awayTeam": {"id": 108, "name": "FC Internazionale Milano", "shortName": "Inter", "tla": "INT", "crest": "https://crests.football-data.org/108.png"},
+      "score": {"winner": "HOME_TEAM", "duration": "EXTRA_TIME", "fullTime": {"home": 2, "away": 1}, "halfTime": {"home": 0, "away": 0},
+                "regularTime": {"home": 1, "away": 1}, "extraTime": {"home": 1, "away": 0}}
+    },
+    {
+      "competition": {"id": 2019, "name": "Serie A", "code": "SA", "type": "LEAGUE"},
+      "id": 2004, "utcDate": "2026-12-12T19:45:00Z", "status": "POSTPONED", "matchday": 15,
+      "homeTeam": {"id": 113, "name": "SSC Napoli", "shortName": "Napoli", "tla": "NAP", "crest": null},
+      "awayTeam": {"id": 109, "name": "Juventus FC", "shortName": "Juventus", "tla": "JUV", "crest": "http://crests.football-data.org/109.png"},
+      "score": {"winner": null, "duration": "REGULAR", "fullTime": {"home": null, "away": null}, "halfTime": {"home": null, "away": null}}
+    },
+    {
+      "competition": {"id": 2002, "name": "Bundesliga", "code": "BL1", "type": "LEAGUE"},
+      "id": 2005, "utcDate": "2026-12-12T14:30:00Z", "status": "CANCELLED", "matchday": 14,
+      "homeTeam": {"id": 4, "name": "Borussia Dortmund", "shortName": "Dortmund", "tla": "BVB", "crest": "https://crests.football-data.org/4.png"},
+      "awayTeam": {"id": 3, "name": "Bayer 04 Leverkusen", "shortName": "Leverkusen", "tla": "B04", "crest": "https://crests.football-data.org/3.png"},
+      "score": {"winner": null, "duration": "REGULAR", "fullTime": {"home": null, "away": null}, "halfTime": {"home": null, "away": null}}
+    },
+    {
+      "competition": {"id": 2015, "name": "Ligue 1", "code": "FL1", "type": "LEAGUE"},
+      "id": 2006, "utcDate": "2026-12-12T16:00:00Z", "status": "PAUSED", "matchday": 15,
+      "homeTeam": {"id": 524, "name": "Paris Saint-Germain FC", "shortName": "PSG", "tla": "PSG", "crest": "https://crests.football-data.org/524.png"},
+      "awayTeam": {"id": 516, "name": "Olympique de Marseille", "shortName": "Marseille", "tla": "MAR", "crest": "https://crests.football-data.org/516.png"},
+      "score": {"winner": null, "duration": "REGULAR", "fullTime": {"home": 0, "away": 0}, "halfTime": {"home": 0, "away": 0}}
+    },
+    {
+      "competition": {"id": 2003, "name": "Eredivisie", "code": "DED", "type": "LEAGUE"},
+      "id": 2007, "utcDate": "2026-12-12T11:15:00Z", "status": "TIMED", "matchday": 16,
+      "homeTeam": {"id": 674, "name": "PSV", "shortName": "PSV", "tla": "PSV", "crest": "https://crests.football-data.org/674.png"},
+      "awayTeam": {"id": 1912, "name": "Telstar 1963", "shortName": "Telstar", "tla": "TEL", "crest": "https://crests.football-data.org/1912.png"},
+      "score": {"winner": null, "duration": "REGULAR", "fullTime": {"home": null, "away": null}, "halfTime": {"home": null, "away": null}}
+    },
+    {
+      "competition": {"id": 2001, "name": "UEFA Champions League", "code": "CL", "type": "CUP"},
+      "id": 2008, "utcDate": "2026-12-12T20:00:00Z", "status": "SCHEDULED", "matchday": null,
+      "homeTeam": {"id": null, "name": null, "shortName": null, "tla": null, "crest": null},
+      "awayTeam": {"id": null, "name": null, "shortName": null, "tla": null, "crest": null},
+      "score": {"winner": null, "duration": "REGULAR", "fullTime": {"home": null, "away": null}, "halfTime": {"home": null, "away": null}}
+    }
+  ]
+}

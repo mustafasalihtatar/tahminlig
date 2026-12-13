@@ -22,8 +22,13 @@ def normalize_database_url(url: str) -> str:
 DATABASE_URL = normalize_database_url(os.environ.get("DATABASE_URL", "sqlite:///./tahminlig.db"))
 ENV = os.environ.get("ENV", "development")  # development | production
 SECRET_KEY = os.environ.get("SECRET_KEY", DEV_SECRET_KEY)
-# API-Football anahtarı ve /admin/sync'i koruyan token. Boşsa ilgili özellik çalışmaz.
+# Maç verisinin kaynağı (bkz. app/providers): api_football (varsayılan) ya da football_data.
+DATA_PROVIDER = os.environ.get("DATA_PROVIDER", "api_football")
+if DATA_PROVIDER not in ("api_football", "football_data"):
+    raise RuntimeError(f"DATA_PROVIDER api_football ya da football_data olmalı, {DATA_PROVIDER!r} verildi.")
+# Sağlayıcı anahtarları ve /admin/sync'i koruyan token. Boşsa ilgili özellik çalışmaz.
 FOOTBALL_API_KEY = os.environ.get("FOOTBALL_API_KEY", "")
+FOOTBALL_DATA_KEY = os.environ.get("FOOTBALL_DATA_KEY", "")
 SYNC_TOKEN = os.environ.get("SYNC_TOKEN", "")
 
 if ENV == "production":
