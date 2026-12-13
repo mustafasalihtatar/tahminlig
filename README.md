@@ -6,7 +6,7 @@ A score prediction league for groups of friends. Users create private leagues wi
 invite codes, predict match scores for the Big 5 European leagues, the Turkish
 Süper Lig and the UEFA Champions League, and compete on a league table.
 
-**Live demo:** _add the Render URL here after the first deploy_
+**Live demo:** <https://tahminlig.onrender.com>
 (free tier: the first request after a quiet period takes ~30–60 s while the app wakes up)
 
 <!-- Add a screenshot: save it as docs/screenshot.png, then replace this line with
