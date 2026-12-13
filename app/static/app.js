@@ -1,5 +1,5 @@
 // Fikstür sayfası: gol kutularındaki +/− butonları, "kaydedilmedi" işaretleri ve
-// toplu kaydetme çubuğu. Kütüphane yok. JS kapalıysa butonlar hidden kalır,
+// toplu kaydetme çubuğu, dakikalık geri sayım ve maç başlayınca sayfa yenileme. Kütüphane yok. JS kapalıysa butonlar hidden kalır,
 // "Tümünü kaydet" hep görünür ve form normal çalışır.
 (function () {
   var MIN = 0;
@@ -12,6 +12,7 @@
   var count = form.querySelector("[data-count]");
   var barButton = bar && bar.querySelector('button[type="submit"]');
   var submitting = false;
+  var stale = false; // bir maç başladı ama kaydedilmemiş değişiklik var
 
   // Her kutunun sayfa açılışındaki (sunucudaki) değeri: input.defaultValue.
   function isChanged(input) {
@@ -43,8 +44,33 @@
       bar.classList.toggle("is-idle", dirtyCards === 0);
       barButton.disabled = dirtyCards === 0;
       count.textContent = dirtyCards === 0 ? "Değişiklik yok" : dirtyCards + " değişiklik kaydedilmedi";
+      if (stale) count.textContent = "Bir maç başladı, sayfayı yenile";
     }
+    tick();
     return dirtyCards;
+  }
+
+  // Geri sayım: clock.remaining ile aynı biçim ("2 gün 3 sa", "2 sa 14 dk", "9 dk").
+  function remaining(ms) {
+    var minutes = Math.max(0, Math.floor(ms / 60000));
+    var days = Math.floor(minutes / 1440);
+    var hours = Math.floor((minutes % 1440) / 60);
+    var mins = minutes % 60;
+    if (days) return days + " gün " + hours + " sa";
+    if (hours) return hours + " sa " + mins + " dk";
+    return mins + " dk";
+  }
+
+  // Başlama saati data-kickoff'ta (UTC ISO). Yazıları günceller; başlamış maç var mı döner.
+  function tick() {
+    var started = false;
+    form.querySelectorAll("[data-kickoff]").forEach(function (el) {
+      var ms = new Date(el.getAttribute("data-kickoff")).getTime() - Date.now();
+      if (isNaN(ms)) return;
+      el.textContent = remaining(ms);
+      if (ms <= 0) started = true;
+    });
+    return started;
   }
 
   cards.forEach(function (card) {
@@ -78,4 +104,16 @@
   });
 
   refresh();
+
+  // Her dakika: yazıları yenile. Bir maç başladıysa kaydedilmemiş değişiklik yoksa sayfayı yenile,
+  // varsa değişiklikler kaybolmasın diye sadece kaydetme çubuğunda uyar.
+  setInterval(function () {
+    if (!tick()) return;
+    if (refresh() === 0) {
+      window.location.reload();
+    } else {
+      stale = true;
+      refresh();
+    }
+  }, 60000);
 })();

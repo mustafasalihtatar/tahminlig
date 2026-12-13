@@ -109,7 +109,7 @@ def home(request: Request, user: User | None = Depends(optional_user), db: Sessi
     for league in leagues:
         members = [m.user for m in league.memberships]
         my_row = next(r for r in standings.rank(members, overall) if r.user.id == user.id)
-        cards.append((league, my_row.rank, week.get(user.id, (0, 0, 0))[0]))
+        cards.append((league, my_row.rank, week.get(user.id, standings.EMPTY)[0]))
     return render(request, "leagues.html", user=user, cards=cards, nav="leagues")
 
 
@@ -260,7 +260,8 @@ def league_detail(
     return render(
         request, "league_detail.html", user=user, league=league, nav="standings",
         tab=tab, rows=rows, week_text=week_text, members=members,
-        recent=standings.recent_matches(db, [u.id for u in members], now),
+        has_settled=any(r.settled for r in rows),
+        recent=standings.recent_matches(db, [u.id for u in members], now, week_start, week_end),
         invite_link=f"{request.base_url}join/{league.invite_code}",
     )
 
@@ -364,15 +365,16 @@ def matches_page(request: Request, user: User = Depends(current_user), db: Sessi
         }
         for day, comps in by_day.items()
     ]
+    shared = standings.shared_predictions(db, user, matches, now)
     summary = summary_messages(request.session.pop("save_summary", None))
     has_open = any(not m.is_locked(now) for m in matches)
     next_lock = next((m for m in matches if not m.is_locked(now)), None)
     next_lock_day = clock.day_label(clock.to_istanbul(next_lock.kickoff_utc).date(), today) if next_lock else ""
-    week_points = standings.totals(db, [user.id], *clock.week_bounds(now)).get(user.id, (0, 0, 0))[0]
+    week_points = standings.totals(db, [user.id], *clock.week_bounds(now)).get(user.id, standings.EMPTY)[0]
     return render(
         request, "matches.html", user=user, nav="matches", days=days, preds=my_preds,
         now=now, next_lock=next_lock, next_lock_day=next_lock_day, week_points=week_points, FINISHED=FINISHED,
-        summary=summary, has_open=has_open,
+        summary=summary, has_open=has_open, shared=shared,
     )
 
 

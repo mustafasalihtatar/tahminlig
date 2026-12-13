@@ -598,3 +598,11 @@ body { padding-bottom: 64px; }
 .invite-card .invite-code { font-size: 24px; letter-spacing: 0.14em; margin: 0; }
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* 8. aşama: boş kürsü kutusu, maç kartı altındaki tahmin listesi, "+N kişi daha" */
+.empty-box { margin: 8px 0 0; padding: 18px 12px; text-align: center; color: var(--text-muted); border: 1px dashed var(--line-strong); border-radius: var(--radius-control); }
+.match .recent-list { margin: 12px 0 0; }
+.recent-list li.is-me { font-weight: 600; }
+.recent-list .member-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.more-preds summary { cursor: pointer; padding: 10px 0 2px; font-size: 13px; font-weight: 600; color: var(--accent); }
+.more-preds .recent-list { margin-top: 0; }

@@ -49,3 +49,28 @@
 {% macro lock_icon() %}
 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
 {% endmacro %}
+
+{# Kilitli maçta tahmin yapanlar: ilk 5 görünür, gerisi <details> ile açılır (JS gerekmez). entries: [(kullanıcı, tahmin)] #}
+{% macro prediction_list(m, entries, me_id) %}
+{% macro item(u, p) %}
+<li{% if u.id == me_id %} class="is-me"{% endif %}>
+  {{ avatar(u.username, "avatar-sm") }}
+  <span class="member-name">{{ u.username }}{% if u.id == me_id %} <span class="me-tag">SEN</span>{% endif %}</span>
+  <b class="num">{{ p.home_goals }} – {{ p.away_goals }}</b>
+  {% if m.status == "FT" and m.home_goals is not none %}{{ points_badge(points(p.home_goals, p.away_goals, m.home_goals, m.away_goals)) }}{% endif %}
+</li>
+{% endmacro %}
+{% if entries %}
+<ul class="recent-list">
+  {% for u, p in entries[:5] %}{{ item(u, p) }}{% endfor %}
+</ul>
+{% if entries | length > 5 %}
+<details class="more-preds">
+  <summary>+{{ entries | length - 5 }} kişi daha</summary>
+  <ul class="recent-list">
+    {% for u, p in entries[5:] %}{{ item(u, p) }}{% endfor %}
+  </ul>
+</details>
+{% endif %}
+{% endif %}
+{% endmacro %}

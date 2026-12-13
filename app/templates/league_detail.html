@@ -14,7 +14,9 @@
 {% endblock %}
 
 {% block content %}
-{% if rows | length >= 3 %}
+{% if not has_settled %}
+<p class="empty-box">Henüz biten maç yok</p>
+{% elif rows | length >= 3 %}
 <div class="podium" aria-hidden="true">
   {% for row in [rows[1], rows[0], rows[2]] %}
   <div class="podium-step podium-{{ row.rank }}">
@@ -44,7 +46,7 @@
               {% if row.user.id == user.id %}<span class="me-tag">SEN</span>{% endif %}
               {% if row.user.id == league.owner_id %}<span class="tag">Kurucu</span>{% endif %}
             </span>
-            <span class="hint">{{ row.predicted }} tahmin</span>
+            <span class="hint">{{ row.predicted }} tahmin · {{ row.settled }} sonuçlandı</span>
           </div>
         </div>
       </td>
@@ -54,9 +56,9 @@
     {% endfor %}
   </tbody>
 </table>
-<p class="table-note">TS: tam skor sayısı. Puan eşitse TS fazla olan, o da eşitse kullanıcı adı alfabetik önce olan üstte. Sadece biten maçlar sayılır.</p>
+<p class="table-note">TS: tam skor sayısı. Puan eşitse TS fazla olan üstte; ikisi de eşitse aynı sırayı alırlar (1, 1, 3). Puanı sadece biten maçlar getirir; "tahmin" sayısı bitmemiş maçları da içerir.</p>
 
-<h2 class="section-title">Son maçlar</h2>
+<h2 class="section-title">Bu haftanın başlamış maçları</h2>
 <div class="stack">
   {% for m, preds in recent %}
   <article class="card recent">
@@ -85,7 +87,7 @@
     </ul>
   </article>
   {% else %}
-  <p class="empty">Henüz başlamış maç yok. Tahminler maç başlayınca burada görünür.</p>
+  <p class="empty">Bu hafta henüz başlamış maç yok. Tahminler maç başlayınca burada görünür.</p>
   {% endfor %}
 </div>
 

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_components.html" import crest, points_badge, lock_icon %}
+{% from "_components.html" import crest, points_badge, lock_icon, prediction_list %}
 {# Gol kutusu: JS açıksa üstünde "+", altında "−" butonu görünür (hidden, app.js kaldırır). #}
 {% macro goal_field(name, team, pred_value) %}
 <div class="stepper">
@@ -89,9 +89,9 @@
         <div class="match-foot">
           {% if not locked %}
             {% if pred %}
-            <span class="saved" data-status><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L19 7"></path></svg>Kaydedildi · {{ remaining(m.kickoff_utc, now) }} sonra kilit</span>
+            <span class="saved" data-status><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L19 7"></path></svg>Kaydedildi · <span data-kickoff="{{ m.kickoff_utc | iso_utc }}">{{ remaining(m.kickoff_utc, now) }}</span> sonra kilit</span>
             {% else %}
-            <span class="missing" data-status>Tahmin yok · {{ remaining(m.kickoff_utc, now) }} kaldı</span>
+            <span class="missing" data-status>Tahmin yok · <span data-kickoff="{{ m.kickoff_utc | iso_utc }}">{{ remaining(m.kickoff_utc, now) }}</span> kaldı</span>
             {% endif %}
           {% elif m.status == FINISHED and pred and m.home_goals is not none %}
             <span>Tahminin <b>{{ pred.home_goals }} – {{ pred.away_goals }}</b></span>
@@ -102,6 +102,7 @@
             <span class="locked">{{ lock_icon() }}Tahmin yok · kilitli</span>
           {% endif %}
         </div>
+        {% if locked %}{{ prediction_list(m, shared.get(m.id), user.id) }}{% endif %}
     </article>
     {% endfor %}
   </div>

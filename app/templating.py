@@ -1,3 +1,4 @@
+from datetime import timezone
 from pathlib import Path
 from zlib import crc32
 
@@ -32,6 +33,12 @@ def hhmm(moment) -> str:
     return clock.to_istanbul(moment).strftime("%H:%M")
 
 
+def iso_utc(moment) -> str:
+    """app.js'in okuyacağı UTC zaman damgası: 2026-12-12T18:00:00Z"""
+    return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+templates.env.filters["iso_utc"] = iso_utc
 templates.env.filters["initials"] = initials
 templates.env.filters["avatar_class"] = avatar_class
 templates.env.filters["crest_text"] = crest_text
