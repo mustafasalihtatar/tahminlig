@@ -25,6 +25,12 @@ def _postgres_test_url() -> str | None:
     return url
 
 
+@pytest.fixture(autouse=True)
+def no_background_fetch(monkeypatch):
+    """Sayfa testleri yedek çekmeyle ağa çıkmasın; bunu test eden testler kendi sahtesini koyar."""
+    monkeypatch.setattr("app.refresh.fetch_recent", lambda engine: None)
+
+
 @pytest.fixture
 def session_factory(tmp_path):
     """Her test için temiz bir veritabanı: PostgreSQL verilmişse orada, yoksa geçici SQLite dosyasında."""

@@ -22,3 +22,11 @@
 1. **Başkasının tahminini maç başlamadan görmesini nasıl engelledin?** Sorgu sunucuda `has_started` ile süzer; başlamamış maç için hiç veri döndürmez. HTML'de gizlemek yetmezdi, kaynak koddan görülürdü. Test de bunu doğrular.
 2. **Puan neden veritabanında saklanmıyor?** Skor düzelirse ya da maç sonradan bitirilirse tutarsız kalmasın; her istekte tahminlerden hesaplanır.
 3. **Tarayıcıdaki geri sayım ile sunucu saati uyuşmazsa ne olur?** Sunucu kural koyucudur: sayfa sadece yenilenir ya da uyarı verir; kilit kontrolü yine sunucuda yapılır.
+
+## Ek: ertelenen maç gizliliği ve zamanında sonuç
+- `Match.has_started` artık ertelenen (PST) ve iptal edilen (CANC) maçta saat geçse de `False` döner; tahminler maç gerçekten başlayana (LIVE/FT) kadar gizli kalır. Maç NS'ye dönerse tahmin hâlâ değiştirilebilir, o yüzden açılması yanlış olurdu.
+- GitHub Actions zamanlanmış işleri geciktirir/atlar (13 Aralık'ta iki çekme hiç çalışmadı). `sync.yml`: "recent" 11:00-23:59 UTC arası dakika 7 ve 37'de (30 dakikada bir, tam saat başı değil). Kota: API-Football'da 26×2+9=61 istek/gün (sınır 80), football-data.org'da 27.
+- Yedek: `app/refresh.py`. `/matches` ya da lig sayfası açılınca son başarılı çekme 20 dakikadan eskiyse ve 110 dakikadan fazla önce başlamış, FT olmayan maç varsa "recent" çekme **arka planda** (`BackgroundTasks`) başlar. Son çekme/tetikleme zamanı `sync_state` tablosunda; tetikleme 20 dakikada en fazla bir; kilit (`threading.Lock`) aynı anda iki çekmeyi engeller.
+- Kavramlar: **BackgroundTasks** yanıt gönderildikten sonra çalışır, sayfa beklemez. **Kilit (lock)** ortak işi aynı anda tek çalıştırır. **Atomik UPDATE** iki isteğin aynı hakkı almasını önler.
+- Mülakat: *Zamanlanmış iş güvenilmezse ne yaptın?* Verinin bayatladığını sayfa açılışında fark edip kendimiz çektik; zamanlayıcı yedeğe dönüştü, tek kaynak olmaktan çıktı.
+

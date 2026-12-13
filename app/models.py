@@ -116,7 +116,13 @@ class Match(Base):
         return self.status != NOT_STARTED or now >= self.kickoff_utc
 
     def has_started(self, now: datetime) -> bool:
-        """Başkalarının tahminleri bundan sonra görünür."""
+        """Başkalarının tahminleri bundan sonra görünür.
+
+        Ertelenen (PST) ve iptal edilen (CANC) maç başlamış sayılmaz: saati geçse de tahminler
+        gizli kalır (maç NS'ye dönüp tahminler yeniden değiştirilebilir olabilir).
+        """
+        if self.status in (POSTPONED, CANCELLED):
+            return False
         return self.status in (LIVE, FINISHED) or now >= self.kickoff_utc
 
     @property
@@ -148,3 +154,13 @@ class ApiUsage(Base):
 
     day: Mapped[date] = mapped_column(primary_key=True)
     requests: Mapped[int] = mapped_column(default=0)
+
+
+class SyncState(Base):
+    """Veri çekmenin durumu (tek satır, id=1): uygulama içi yedek çekme bunu okuyup karar verir."""
+
+    __tablename__ = "sync_state"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    last_success_utc: Mapped[datetime | None] = mapped_column(UTCDateTime)  # son başarılı çekme
+    last_trigger_utc: Mapped[datetime | None] = mapped_column(UTCDateTime)  # yedeğin son tetiklenmesi

@@ -1,6 +1,11 @@
 name: Veri çekme
 
 # Fikstür ve sonuçları API-Football'dan çekmesi için uygulamanın /admin/sync uç noktasını çağırır.
+# Kota (günlük): bir "recent" çekme API-Football'da 2 istek (dün + bugün), football-data.org'da 1 istek atar.
+#   recent: 11-23 UTC arası saatte 2 çalışma = 26 çalışma/gün; full: günde 1 çalışma.
+#   API-Football: 26 x 2 + 9 (full) = 61 istek; uygulamadaki sınır 80 (planda 100). Arta kalan ~19 istek
+#                 uygulama içi yedek çekmeye ve elle denemelere yeter (sayaç 80'de durdurur).
+#   football-data.org: 26 + 1 = 27 istek/gün; planda günlük sınır yok, dakikada 10 sınırı var (tek istek, sorun yok).
 # Gerekenler (Settings > Secrets and variables > Actions):
 #   secrets.APP_URL     uygulamanın adresi, ör. https://tahminlig.onrender.com
 #   secrets.SYNC_TOKEN  uygulamadaki SYNC_TOKEN ile aynı değer
@@ -9,7 +14,9 @@ name: Veri çekme
 on:
   schedule:
     - cron: "0 3 * * *"         # her gün 03:00 UTC: full
-    - cron: "0 12-22/2 * * *"   # 12:00-22:00 UTC arası 2 saatte bir: recent
+    # recent: 11:00-23:59 UTC (14:00-02:59 İstanbul) arası 30 dakikada bir. Tam saat başı
+    # kullanılmaz: GitHub o dakikalarda çok iş aldığı için gecikiyor ya da atlıyor.
+    - cron: "7,37 11-23 * * *"
   workflow_dispatch:
     inputs:
       mode:

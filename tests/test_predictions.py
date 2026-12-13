@@ -439,6 +439,25 @@ def test_no_predictions_visible_before_kickoff(client_factory, session_factory, 
         assert all(v == [] for v in standings.shared_predictions(db, ali, matches, NOW).values())
 
 
+@pytest.mark.parametrize("status", ["PST", "CANC"])
+def test_no_predictions_for_postponed_or_cancelled_even_after_kickoff_time(
+    client_factory, session_factory, now, status
+):
+    clients = two_leagues(client_factory, session_factory)
+    m = add_match(session_factory, NOW - timedelta(hours=1), status=status)
+    add_prediction(session_factory, "veli", m, 6, 6)
+    assert "6 – 6" not in clients["ali"].get("/matches").text
+    with session_factory() as db:
+        ali = db.scalar(select(User).where(User.username == "ali"))
+        matches = list(db.scalars(select(Match)))
+        assert standings.shared_predictions(db, ali, matches, NOW) == {}
+    # Maç NS'ye dönüp saati geçmediyse yine gizli; başlayınca (LIVE) görünür.
+    with session_factory() as db:
+        db.get(Match, m).status = "LIVE"
+        db.commit()
+    assert "6 – 6" in clients["ali"].get("/matches").text
+
+
 def test_prediction_list_shows_five_and_collapses_rest(client_factory, session_factory, now):
     names = [f"oyuncu{i}" for i in range(8)]
     clients, _ = make_league(client_factory, session_factory, *names)

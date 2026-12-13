@@ -1,13 +1,13 @@
 import re
 from datetime import timedelta
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from app import clock, standings
+from app import clock, refresh, standings
 from app.db import get_db
 from app.deps import current_user, optional_user, verify_csrf
 from app.models import COMPETITIONS, FINISHED, League, Match, Membership, Prediction, User, new_invite_code
@@ -232,6 +232,7 @@ def new_league(
 @router.get("/leagues/{league_id}")
 def league_detail(
     request: Request,
+    background: BackgroundTasks,
     league_id: int,
     tab: str = "week",
     user: User = Depends(current_user),
@@ -247,6 +248,7 @@ def league_detail(
         raise HTTPException(status_code=404, detail="Lig bulunamadı.")
 
     now = clock.now()
+    refresh.maybe_refresh(db, background, now)  # biten maç sonucu gecikmişse arka planda çek
     week_start, week_end = clock.week_bounds(now)
     tab = "general" if tab == "general" else "week"
     members = [m.user for m in league.memberships]
@@ -330,8 +332,11 @@ def join_by_link(
 
 
 @router.get("/matches")
-def matches_page(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def matches_page(
+    request: Request, background: BackgroundTasks, user: User = Depends(current_user), db: Session = Depends(get_db)
+):
     now = clock.now()
+    refresh.maybe_refresh(db, background, now)  # biten maç sonucu gecikmişse arka planda çek
     # Bugünün başından (İstanbul) önümüzdeki 7 güne kadar.
     matches = list(db.scalars(
         select(Match)

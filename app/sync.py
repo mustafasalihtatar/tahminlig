@@ -20,7 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import clock, providers
-from app.models import ApiUsage, Match
+from app.models import ApiUsage, Match, SyncState
 from app.providers import MatchData, ProviderError
 
 log = logging.getLogger(__name__)
@@ -56,6 +56,16 @@ def take_request(db: Session, today: date) -> bool:
     return True
 
 
+def mark_success(db: Session, now: datetime) -> None:
+    """Son başarılı çekme zamanını yazar (uygulama içi yedek çekme buna bakar)."""
+    state = db.get(SyncState, 1)
+    if state is None:
+        state = SyncState(id=1)
+        db.add(state)
+    state.last_success_utc = now
+    db.commit()
+
+
 def upsert(db: Session, data: MatchData) -> str:
     """Tek bir maçı ekler ya da günceller. "added" ya da "updated" döner."""
     match = db.scalar(select(Match).where(Match.api_id == data.api_id))
@@ -88,6 +98,8 @@ def sync(
             else:
                 result.updated += 1
         db.commit()
+    if not result.stopped:
+        mark_success(db, now)
     return result
 
 
