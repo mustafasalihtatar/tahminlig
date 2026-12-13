@@ -2,11 +2,16 @@
 
 # tahminlig
 
-A score prediction league for groups of friends.
+A score prediction league for groups of friends. Users create private leagues with
+invite codes, predict match scores for the Big 5 European leagues, the Turkish
+Süper Lig and the UEFA Champions League, and compete on a league table.
 
-Users create private leagues with invite codes, predict scores for matches in the
-Big 5 European leagues, the Turkish Süper Lig and the UEFA Champions League, and
-compete on a league table.
+**Live demo:** _add the Render URL here after the first deploy_
+(free tier: the first request after a quiet period takes ~30–60 s while the app wakes up)
+
+<!-- Add a screenshot: save it as docs/screenshot.png, then replace this line with
+     ![tahminlig](docs/screenshot.png) -->
+_Screenshot: coming soon_
 
 **Scoring**
 
@@ -16,11 +21,31 @@ compete on a league table.
 | Correct goal difference     | 2      |
 | Correct result (W / D / L)  | 1      |
 
+## Architecture
+
+```
+ GitHub push ──> GitHub Actions CI ──(tests pass)──> Render auto-deploy
+                  (pytest on SQLite + PostgreSQL,
+                   docker build)
+
+ GitHub Actions cron ──POST /admin/sync (Bearer token)──┐
+                                                        v
+ Browser ──HTTPS──> Render (Docker, FastAPI) ──SQL──> Neon (PostgreSQL)
+                          │
+                          └──HTTPS──> API-Football (fixtures, results)
+```
+
+- **App:** FastAPI with server-rendered Jinja2 pages, one Docker image.
+- **Database:** SQLite locally, PostgreSQL (Neon) in production; chosen by `DATABASE_URL`.
+- **Hosting:** Render free web service. It sleeps when idle, so fixtures are fetched by
+  a scheduled GitHub Actions workflow that calls the app (which also wakes it up).
+- **CI:** tests run twice, on SQLite and on a `postgres:16` service container.
+- **Secrets:** environment variables only (Render env vars, GitHub Secrets); see `.env.example`.
+
 ## Tech stack
 
-- Python + FastAPI (server-rendered pages with Jinja2 templates)
-- SQLite (PostgreSQL later)
-- pytest
+Python 3.12, FastAPI, SQLAlchemy 2, Jinja2, SQLite / PostgreSQL (psycopg 3), pytest,
+Docker, GitHub Actions, Render, Neon.
 
 ## Running locally
 
@@ -82,6 +107,32 @@ see its status with `docker ps`.
 pytest
 ```
 
+To run the same tests on PostgreSQL, start a throwaway database and point `DATABASE_URL`
+at it. Tests drop their tables, so they refuse any host other than `localhost`.
+
+```bash
+docker run -d --rm --name pgtest -e POSTGRES_USER=test -e POSTGRES_PASSWORD=test \
+  -e POSTGRES_DB=tahminlig_test -p 5432:5432 postgres:16
+DATABASE_URL=postgresql://test:test@localhost:5432/tahminlig_test pytest
+```
+
+## Configuration
+
+| Variable           | Notes |
+|--------------------|-------|
+| `DATABASE_URL`     | `sqlite:///...` or `postgresql://...?sslmode=require` (rewritten to the psycopg 3 driver automatically) |
+| `ENV`              | `production` makes `SECRET_KEY`, `SYNC_TOKEN` and `DATABASE_URL` mandatory and sends the session cookie over HTTPS only |
+| `SECRET_KEY`       | signs session cookies |
+| `SYNC_TOKEN`       | protects `POST /admin/sync` |
+| `FOOTBALL_API_KEY` | API-Football key |
+
+See `.env.example`. Deployment steps and background: [docs/notlar/07-yayin.md](docs/notlar/07-yayin.md).
+
+## Learning notes
+
+Each stage has a short note (Turkish) in [docs/notlar/](docs/notlar/): what was done, why,
+the concepts involved and likely interview questions.
+
 ## Project structure
 
 ```
@@ -109,4 +160,4 @@ docs/notlar/         # Learning notes for each stage (Turkish)
 4. [x] **Users and leagues** — accounts, invite codes and links
 5. [x] **Matches, predictions, scoring** — fixture page, prediction lock at kickoff, weekly and overall league tables
 6. [x] **Fixture data** — fetch matches and results from a football data API
-7. [ ] **Deployment + PostgreSQL** — host the app online, move from SQLite to PostgreSQL
+7. [x] **Deployment + PostgreSQL** — Render + Neon, tests on PostgreSQL in CI

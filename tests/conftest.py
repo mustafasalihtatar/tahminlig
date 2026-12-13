@@ -1,19 +1,41 @@
+import os
 import re
+from urllib.parse import urlparse
 
 import pytest
 from fastapi.testclient import TestClient
 
+from app import config
 from app.db import Base, get_db, make_engine
 from app.main import app
 from sqlalchemy.orm import sessionmaker
 
 
+def _postgres_test_url() -> str | None:
+    """DATABASE_URL PostgreSQL'e işaret ediyorsa testler orada çalışır (CI'daki ikinci iş).
+
+    Testler tabloları siler; yanlışlıkla gerçek (ör. Neon) veritabanını silmesin diye
+    yalnızca bu bilgisayardaki bir veritabanına izin verilir.
+    """
+    url = config.normalize_database_url(os.environ.get("DATABASE_URL", ""))
+    if not url.startswith("postgresql"):
+        return None
+    if urlparse(url).hostname not in ("localhost", "127.0.0.1"):
+        pytest.exit("Testler yalnızca localhost'taki PostgreSQL'de çalışır (tablolar silinir).", returncode=2)
+    return url
+
+
 @pytest.fixture
 def session_factory(tmp_path):
-    """Her test için geçici bir SQLite dosyası; test bitince silinir."""
-    engine = make_engine(f"sqlite:///{tmp_path / 'test.db'}")
+    """Her test için temiz bir veritabanı: PostgreSQL verilmişse orada, yoksa geçici SQLite dosyasında."""
+    pg_url = _postgres_test_url()
+    engine = make_engine(pg_url or f"sqlite:///{tmp_path / 'test.db'}")
+    if pg_url:
+        Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     yield sessionmaker(bind=engine, autoflush=False)
+    if pg_url:
+        Base.metadata.drop_all(engine)
     engine.dispose()
 
 

@@ -9,7 +9,9 @@ class Base(DeclarativeBase):
 
 
 def make_engine(url: str) -> Engine:
-    kwargs = {}
+    # pool_pre_ping: havuzdaki bağlantıyı kullanmadan önce "SELECT 1" ile dener. Neon ücretsiz
+    # planda boştayken bağlantıyı kapatır; uyandıktan sonra kopuk bağlantı hata vermesin diye.
+    kwargs = {"pool_pre_ping": True}
     is_sqlite = url.startswith("sqlite")
     if is_sqlite:
         # FastAPI isteği farklı iş parçacıklarında çalıştırabilir.

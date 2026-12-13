@@ -23,8 +23,39 @@ jobs:
       - name: Testleri çalıştır
         run: pytest
 
+  test-postgres:
+    # Aynı testler, SQLite yerine gerçek bir PostgreSQL'de (servis konteyneri) çalışır.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test  # yalnızca bu işin geçici konteyneri için, gizli bilgi değil
+          POSTGRES_DB: tahminlig_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d tahminlig_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://test:test@localhost:5432/tahminlig_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Bağımlılıkları kur
+        run: pip install -r requirements-dev.txt
+      - name: Testleri PostgreSQL'de çalıştır
+        run: pytest
+
   docker:
-    needs: test
+    needs: [test, test-postgres]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
